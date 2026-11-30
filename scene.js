@@ -328,8 +328,10 @@ function woodUV(g) {   // world-scale planar UVs per face so planks run along th
     let u, v; if (ay >= ax && ay >= az) { u = z; v = x; } else if (ax >= az) { u = z; v = y; } else { u = x; v = y; } uv[2 * i] = u / 2; uv[2 * i + 1] = v / 2; }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; }
 function woodBox(w, h, d, x, y, z) { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); woodUV(g); const m = new THREE.Mesh(g, M.stairWood); return add(m, furnish); }
-{ const N = 28, rise = LV.DECK / N, tread = 0.42, W = 14, x0 = PR - 0.6;
-  for (let i = 0; i < N; i++) { const top = (N - i) * rise; const x = x0 + i * tread; woodBox(tread + 0.02, top, W, x + tread / 2, top / 2, 0); if (i % 1 === 0) box(0.02, 0.02, W, M.rampLed, x + tread + 0.005, top - 0.03, 0, furnish, false); }
+{ const N = 28, rise = LV.DECK / N, tread = 0.42, W = 14, x0 = PR - 0.2;   // top tread overhangs the deck edge and its trim band
+  // top step becomes a landing that runs back over the deck's curved edge and sits 1 cm proud of it (no flicker, no dark sliver)
+  { const back = 2.4, top = LV.DECK + 0.012, w = tread + 0.02 + back; woodBox(w, top, W, x0 + tread / 2 + 0.01 - back / 2, top / 2, 0); }
+  for (let i = 0; i < N; i++) { const top = (N - i) * rise; const x = x0 + i * tread; if (i > 0) woodBox(tread + 0.02, top, W, x + tread / 2, top / 2, 0); if (i % 1 === 0) box(0.02, 0.02, W, M.rampLed, x + tread + 0.005, top - 0.03, 0, furnish, false); }
   const run = N * tread; const cheek = (z) => { const sh = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(run + 0.6, 0), new THREE.Vector2(0.6, LV.DECK + 1.1), new THREE.Vector2(-1.2, LV.DECK + 1.1), new THREE.Vector2(-1.2, 0)]); const g = new THREE.ExtrudeGeometry(sh, { depth: 0.5, bevelEnabled: false }); g.translate(x0, 0, z - 0.25); woodUV(g); const m = new THREE.Mesh(g, M.stairWood); add(m, furnish); };
   cheek(-W / 2 - 0.25); cheek(W / 2 + 0.25);
   woodBox(3, LV.DECK - 0.03, W, PR - 1.8, (LV.DECK - 0.03) / 2, 0); }
@@ -689,7 +691,10 @@ function starMat(o) {
 { // the room is a ring between the central drum (r 7) and the projection wall (r 20.4); floor y 0.3, ceiling ~ DECK-0.45
   const Y0 = 0.3, YT = LV.DECK - 0.47, RW = 20.4, RD = 7.0, OPEN = 22.5, HALF = 16;   // drum opening faces the entrance door
   // continuous outer wall: the swirling sky band, drifting slowly round the room
-  add(sweep(0, 0, RW, RW + 0.2, 0, 360, C(Y0), C(YT), [M.blackMetal, starMat({ rep: 9, drift: 0.004, crop: [0, 0.42, 1, 1], yr: [Y0, YT], gain: 1.05 }), M.blackMetal], 360), furnish, false, false);
+  // continuous outer wall: the swirling sky band, drifting slowly round the room; its outside face carries the painting too,
+  // so the animation glows through the podium glass for people outside
+  { const wallMat = starMat({ rep: 9, drift: 0.004, crop: [0, 0.42, 1, 1], yr: [Y0, YT], gain: 1.05 });
+    add(sweep(0, 0, RW, RW + 0.2, 0, 360, C(Y0), C(YT), [starMat({ rep: 10, drift: -0.003, crop: [0, 0.3, 1, 1], yr: [Y0, YT], gain: 1.0, phase: 0.4 }), wallMat, M.blackMetal], 360), furnish, false, false); }
   // central drum, outside: the village, hills and cypress beneath the sky, with an opening into the centre
   add(sweep(0, 0, RD - 0.2, RD, OPEN + HALF, OPEN + 360 - HALF, C(Y0), C(YT), [starMat({ rep: 3, drift: -0.003, crop: [0, 0, 1, 0.62], yr: [Y0, YT], gain: 1.0 }), starMat({ rep: 4, drift: 0.006, crop: [0, 0.4, 1, 1], yr: [Y0, YT], gain: 1.1, phase: 0.3 }), M.blackMetal], 200), furnish, false, false);
   [OPEN + HALF, OPEN - HALF].forEach(ad => { const [x, z] = polar(0, 0, RD - 0.1, ad); const j = box(0.12, YT - Y0, 0.36, M.blackMetal, x, (Y0 + YT) / 2, z, furnish, false); j.rotation.y = -ad * D2R; });
@@ -909,12 +914,20 @@ const animFns = [];
   const maple = (x, z, s) => { const base = new THREE.Vector3(x, top, z); const t1 = new THREE.Vector3(x + rr(-0.3, 0.3), top + 1.1 * s, z + rr(-0.3, 0.3)); limb(base, t1, 0.09 * s, 0.07 * s, pf);
     for (let b = 0; b < 5; b++) { const a = b * 1.26 + rr(-0.3, 0.3); const e = new THREE.Vector3(t1.x + Math.cos(a) * 1.2 * s, t1.y + rr(0.3, 0.9) * s, t1.z + Math.sin(a) * 1.2 * s); limb(t1, e, 0.05 * s, 0.02 * s, pf);
       const [wx, wz] = rotP(e.x, e.z); for (let i = 0; i < 60; i++) leafC(wx + rr(-0.7, 0.7) * s, e.y + rr(-0.2, 0.35) * s, wz + rr(-0.7, 0.7) * s, rr(0.07, 0.13) * s, rr(0.04, 0.08) * s, rr(0.0, 0.03), rr(0.7, 0.85), rr(0.32, 0.45)); } };
-  for (const [xo, zo, r] of [[-6.6, 5.0, 1.3], [-10.6, -3.4, 1.2]]) { const [x, z] = Wx(xo, zo); const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, 0.12, 24), std({ color: 0x3f5a2b, roughness: 1 })); m.scale.z = 0.8; m.position.set(x, top - 0.02, z); add(m, pf, false); add(sweep(x, z, r * 1.08, r * 1.16, 0, 360, C(LV.L1), C(top), M.limeU, 36), pf); maple(x, z, 1.1); }
+  // two small maple islands in open water: round moss mound, a tight stone kerb, a few boulders and low planting
+  const ISLES = [[-15.5, 6.0, 1.05], [-15.5, -6.0, 1.05]];   // pavilion metres, clear of the pool edges, paths, rods and fire island
+  const mossM = std({ map: rep(T.grass, 0.6), color: 0x5d7a3a, roughness: 1 });
+  for (const [x, z, r] of ISLES) {
+    add(sweep(x, z, r, r + 0.12, 0, 360, C(LV.L1), C(top + 0.03), [M.graniteT, M.graniteT, M.graniteT], 48), pf);          // stone kerb
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(r + 0.02, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2), mossM); mound.scale.y = 0.16; mound.position.set(x, top - 0.02, z); add(mound, pf, false, true);
+    for (let k = 0; k < 4; k++) { const a = rr(0, 6.283), rk = rr(0.45, 0.8) * r, b = new THREE.Mesh(new THREE.DodecahedronGeometry(rr(0.12, 0.22), 0), M.graniteT); b.scale.y = rr(0.5, 0.75); b.rotation.set(rr(0, 3), rr(0, 3), 0); b.position.set(x + Math.cos(a) * rk, top + 0.05, z + Math.sin(a) * rk); add(b, pf); }
+    const [wx, wz] = rotP(x, z); for (let k = 0; k < 70; k++) { const a = rr(0, 6.283), rk = Math.sqrt(rnd()) * r * 0.9; leafC(wx + Math.cos(a) * rk, top + 0.1 + rr(0, 0.12), wz + Math.sin(a) * rk, rr(0.05, 0.09), rr(0.04, 0.07), rr(0.22, 0.3), rr(0.35, 0.55), rr(0.22, 0.32)); }   // low ferns and moss tufts
+    maple(x, z, 1.0); }
   animFns.push((t) => { if (M.waterRipple) M.waterRipple.offset.set(t * 0.004, t * 0.0027); });
   // floating paper lanterns, bobbing gently on the pool
   { const lantM = new THREE.MeshStandardMaterial({ color: 0xfff0d8, emissive: 0xffb866, emissiveIntensity: 1.6, roughness: 0.9 }), lanterns = [];
     for (let i = 0, tries = 0; i < 22 && tries < 400; tries++) { const a = rr(75, 285) * D2R, r = rr(2.5, ro - 0.7), x = UC[0] + Math.cos(a) * r, z = UC[1] + Math.sin(a) * r;
-      if (Math.hypot(x - LC[0], z - LC[1]) < ri + 0.7 || Math.hypot(x - IC[0], z - IC[1]) < IR + 0.7) continue;
+      if (Math.hypot(x - LC[0], z - LC[1]) < ri + 0.7 || Math.hypot(x - IC[0], z - IC[1]) < IR + 0.7 || ISLES.some(([ix, iz, ir]) => Math.hypot(x - ix, z - iz) < ir + 0.6)) continue;
       const l = new THREE.Mesh(new THREE.SphereGeometry(rr(0.09, 0.14), 16, 10), lantM); l.scale.y = 0.75; l.position.set(x, wy + 0.06, z); l.userData.b = rr(0, 6); pf.add(l); lanterns.push(l); i++; }
     animFns.push((t) => lanterns.forEach(l => { l.position.y = wy + 0.06 + 0.012 * Math.sin(t * 1.3 + l.userData.b); })); }
   // supports: three 180 mm mirror-polished steel rods (reflect water + sky, read as almost nothing)
