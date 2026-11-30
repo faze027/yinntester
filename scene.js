@@ -979,7 +979,25 @@ CUR = furnish;
 
 // =============== LANDSCAPE: plaza, avenue, gardens ===============
 const PL = 40;
-{ const g = new THREE.PlaneGeometry(2000, 2000); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, M.grass); m.material.map = rep(T.grass, 400); m.position.y = -0.1; add(m, land, false, true); }
+// lawn without visible tiling: the grass texture is sampled at two unrelated scales (one rotated) and blended,
+// then modulated by two layers of large, slow noise for lighter / darker / drier patches
+T.macro = ctex(256, 256, (g, W, H) => { const im = g.createImageData(W, H), d = im.data; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = fbm(x / W * P, y / H * P, 5) * 255, i = (y * W + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } g.putImageData(im, 0, 0); }, false);
+M.lawn = std({ map: rep(T.grass, 1), roughness: 1.0 });
+M.lawn.onBeforeCompile = (sh) => {
+  sh.uniforms.macroMap = { value: T.macro };
+  sh.fragmentShader = 'uniform sampler2D macroMap;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+  #ifdef USE_MAP
+    vec2 wuv = vMapUv * 2000.0;                                   // metres across the lawn
+    vec2 r = vec2(0.866 * wuv.x - 0.5 * wuv.y, 0.5 * wuv.x + 0.866 * wuv.y);
+    vec4 tex = mix(texture2D(map, wuv / 4.7), texture2D(map, r / 11.3 + 0.37), 0.5);
+    float m1 = texture2D(macroMap, wuv / 170.0).r, m2 = texture2D(macroMap, wuv / 41.0 + 0.5).r;
+    float v = (m1 - 0.5) * 0.9 + (m2 - 0.5) * 0.45;
+    tex.rgb *= 1.0 + v * 0.6;
+    tex.rgb = mix(tex.rgb, tex.rgb * vec3(1.2, 1.06, 0.7), smoothstep(0.08, 0.32, v));   // drier, straw-coloured patches
+    diffuseColor *= tex;
+  #endif`);
+};
+{ const g = new THREE.PlaneGeometry(2000, 2000); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, M.lawn); m.position.y = -0.1; add(m, land, false, true); }
 { const g = new THREE.CircleGeometry(PL, 180); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, M.paver.clone()); m.material.map = rep(T.paver, PL / 3); m.position.y = 0.0; add(m, land, false, true);
   add(sweep(0, 0, PL, PL + 0.45, 0, 360, C(-0.03), C(0.1), M.limeU, 240), land, false); }
 const AZ = 0;
@@ -1049,7 +1067,7 @@ function setMood(m) {
   if (!(skyPhotos[o.photo] && skyPhotos[o.photo].image)) skyDome.material = skyMat;   // drawn sky until the photo arrives
 }
 // ---------- light colour control (accent LEDs, ramp & stair 'runway', interior, lamps) ----------
-const LIGHTS = { accent: { c: '#ffc27a', k: 0.25 }, runway: { c: '#ffc27a', k: 0.25 }, interior: { c: '#ffd9ad', k: 0.25 }, lamps: { c: '#ffd9a0', k: 0.25 }, cycle: false };   // default 25% brightness
+const LIGHTS = { accent: { c: '#ffc27a', k: 0.25 }, runway: { c: '#ffc27a', k: 0.25 }, interior: { c: '#ffd9ad', k: 0.5 }, lamps: { c: '#ffd9a0', k: 0.25 }, cycle: false };   // defaults: accents, ramp and lamps 25%, ceiling & interior 50%
 const PRESETS = { Warm: ['#ffc27a', '#ffc27a', '#ffd9ad', '#ffd9a0'], White: ['#f4f6ff', '#f4f6ff', '#fff6ea', '#fff1dc'], Sakura: ['#ff8fb8', '#ff6fa8', '#ffd3e2', '#ffc0d6'], Ice: ['#7fc8ff', '#4da6ff', '#dcecff', '#bfe0ff'], Emerald: ['#4dffb0', '#2ee6a0', '#e6fff3', '#bfffe2'], Gold: ['#ffb02e', '#ff9a1f', '#ffe0a3', '#ffcf7a'] };
 function applyLights() { const o = MOODS[mode];
   const set = (m, key, base) => { m.emissive.set(LIGHTS[key].c); m.color.set(LIGHTS[key].c).lerp(new THREE.Color(0xffffff), 0.6); m.emissiveIntensity = base * LIGHTS[key].k; };
