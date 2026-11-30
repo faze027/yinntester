@@ -58,11 +58,32 @@ const skyMat = new THREE.ShaderMaterial({
     #include <colorspace_fragment>
   }`
 });
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(1200, 48, 24), skyMat));
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1200, 64, 32), skyMat); scene.add(skyDome);
+// real sky + landscape panoramas (Poly Haven, CC0): shown as the background, graded per mood
+const photoU = { map: { value: null }, tint: { value: new THREE.Color(1, 1, 1) }, expo: { value: 1 }, stars: skyU.stars, lift: { value: 0 }, fogCol: { value: new THREE.Color() }, yaw: { value: 0 } };
+const photoMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: photoU,
+  vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D map; uniform vec3 tint, fogCol; uniform float expo, stars, lift, yaw; varying vec3 vP;
+  void main(){ vec3 d = normalize(vP); float a = atan(d.z, d.x);
+    // below the horizon show only the photo's far valley (squeezed into a thin band), never its foreground, then fade into the ground haze
+    float el = asin(clamp(d.y, -1.0, 1.0)), elS = el < 0.0 ? -0.022 * smoothstep(0.0, -0.09, el) : el;
+    vec2 uv = vec2((a + yaw) / 6.28318 + 0.5, elS / 3.14159 + 0.5);
+    float ax = dFdx(a), ay = dFdy(a); ax -= 6.28318 * floor(ax / 6.28318 + 0.5); ay -= 6.28318 * floor(ay / 6.28318 + 0.5);
+    vec2 gx = vec2(ax / 6.28318, dFdx(uv.y)), gy = vec2(ay / 6.28318, dFdy(uv.y));   // no seam where the panorama wraps
+    vec3 c = textureGrad(map, uv, gx, gy).rgb * expo * tint + lift;
+    c = mix(c, fogCol, smoothstep(-0.004, -0.06, el));
+    if (stars > 0.0 && d.y > 0.0) { vec2 sp = vec2(a * 120.0, asin(d.y) * 120.0); vec2 id = floor(sp); vec2 f = fract(sp) - 0.5; float r = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+      float st = step(0.982, r) * smoothstep(0.32, 0.0, length(f)) * (0.4 + 0.6 * fract(r * 91.7)); c += vec3(0.85, 0.9, 1.0) * st * stars * smoothstep(0.03, 0.3, d.y); }
+    gl_FragColor = vec4(c, 1.0);
+    #include <colorspace_fragment>
+  }` });
+const skyPhotos = {};
+function skyPhoto(name, cb) { if (skyPhotos[name]) { if (skyPhotos[name].image) cb(skyPhotos[name]); return; } const base = G('YY_ASSETS'); if (!base) return;
+  skyPhotos[name] = new THREE.TextureLoader().load(base + 'sky/' + name + '.webp', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping; t.mapping = THREE.EquirectangularReflectionMapping; cb(t); }); }
 const pmrem = new THREE.PMREMGenerator(renderer);
 const envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), skyMat));
 let envRT = null, hdrEnv = {};
-function rebuildEnv() { if (hdrEnv[mode]) { scene.environment = hdrEnv[mode]; return; } if (envRT) envRT.dispose(); envRT = pmrem.fromScene(envScene, 0.04); scene.environment = envRT.texture; }
+function rebuildEnv() { if (hdrEnv['photo_' + mode]) { scene.environment = hdrEnv['photo_' + mode]; return; } if (hdrEnv[mode]) { scene.environment = hdrEnv[mode]; return; } if (envRT) envRT.dispose(); envRT = pmrem.fromScene(envScene, 0.04); scene.environment = envRT.texture; }
 
 // ---------- procedural textures (fbm noise, tile-safe) ----------
 function makeNoise(n) { const g = new Float32Array(n * n); for (let i = 0; i < g.length; i++) g[i] = rnd(); return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi; const a = (i, j) => g[((j % n + n) % n) * n + ((i % n + n) % n)]; const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); return (a(xi, yi) * (1 - u) + a(xi + 1, yi) * u) * (1 - v) + (a(xi, yi + 1) * (1 - u) + a(xi + 1, yi + 1) * u) * v; }; }
@@ -978,31 +999,22 @@ scene.fog = new THREE.Fog(0xdde5ea, 180, 980);
 
 let mode = 'dusk';
 const MOODS = {
-  day: { top: 0x2f74d0, mid: 0x9cc6ec, hz: 0xeef4f6, bot: 0xc9ccc4, cl: 0xffffff, cs: 0xaebccc, ca: 0.42, mtn: [0xa7bccd, 0x8aa3b9, 0x6d8aa0], sunC: 0xfff3e2, sunI: 3.4, sunP: [80, 120, 60], hemi: 0.55, fog: 0xdfe9f0, exp: 1.0, envI: 0.9, inter: 0.25, led: 0.4, lamp: 0.2, proj: 0.9, bloom: 0.15 },
-  dusk: { top: 0x2a3f8a, mid: 0xee8f78, hz: 0xffc47e, bot: 0x5a4048, cl: 0xffc58e, cs: 0x8f5c80, ca: 0.5, mtn: [0xd59a8e, 0xa8708a, 0x77587a], sunC: 0xffb36b, sunI: 2.3, sunP: [140, 36, -70], hemi: 0.4, fog: 0xe8a888, exp: 1.12, envI: 0.7, inter: 0.8, led: 3.0, lamp: 3.0, proj: 1.25, bloom: 0.5 },
-  night: { top: 0x050a1a, mid: 0x18275a, hz: 0x3a4a80, bot: 0x0c0d12, cl: 0x4a5788, cs: 0x10162e, ca: 0.32, mtn: [0x26305a, 0x1b2448, 0x121935], sunC: 0x8fa6ff, sunI: 0.45, sunP: [-60, 90, 50], hemi: 0.12, fog: 0x1a2244, exp: 1.08, envI: 0.3, inter: 0.85, led: 3.2, lamp: 4.0, proj: 1.4, bloom: 0.42 },
+  day: { photo: 'kiara_5_noon', yaw: 105, tint: [1, 1, 1], expo: 1.0, top: 0x2f74d0, mid: 0x9cc6ec, hz: 0xeef4f6, bot: 0xc9ccc4, cl: 0xffffff, cs: 0xaebccc, ca: 0.42, sunC: 0xfff3e2, sunI: 3.4, sunP: [42, 117, -84], hemi: 0.55, fog: 0x8f8a7c, exp: 1.0, envI: 0.9, inter: 0.25, led: 0.4, lamp: 0.2, proj: 0.9, bloom: 0.15 },
+  dusk: { photo: 'kiara_8_sunset', yaw: 180, tint: [1, 1, 1], expo: 1.0, top: 0x2a3f8a, mid: 0xee8f78, hz: 0xffc47e, bot: 0x5a4048, cl: 0xffc58e, cs: 0x8f5c80, ca: 0.5, sunC: 0xffb36b, sunI: 2.6, sunP: [-110, 31, -98], hemi: 0.42, fog: 0x8c7a5e, exp: 1.08, envI: 0.75, inter: 0.8, led: 3.0, lamp: 3.0, proj: 1.25, bloom: 0.45 },
+  night: { photo: 'kiara_9_dusk', yaw: 180, tint: [0.13, 0.17, 0.32], expo: 1.0, lift: 0.004, top: 0x050a1a, mid: 0x18275a, hz: 0x3a4a80, bot: 0x0c0d12, cl: 0x4a5788, cs: 0x10162e, ca: 0.32, sunC: 0x8fa6ff, sunI: 0.45, sunP: [-60, 90, 50], hemi: 0.12, fog: 0x0f1220, exp: 1.08, envI: 0.3, inter: 0.85, led: 3.2, lamp: 4.0, proj: 1.4, bloom: 0.42 },
 };
-// distant mountain ranges: three ridgelines that recede into haze (unfogged, coloured per mood)
-const mtnMats = [0, 1, 2].map(() => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { color: { value: new THREE.Color() }, haze: { value: new THREE.Color() } },
-  vertexShader: 'attribute float k; varying float vK; void main(){ vK = k; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: 'uniform vec3 color, haze; varying float vK; void main(){ vec3 c = mix(haze, color, smoothstep(0.0, 0.85, vK)); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}' }));
-{ const layers = [[1080, 46, 64, 0.9], [880, 26, 42, 1.6], [690, 9, 22, 2.6]];
-  layers.forEach(([R, base, amp, f], li) => { const N = 720, pos = [], idx = [], kk = [];
-    for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, x = Math.cos(a), z = Math.sin(a);
-      const n = fbm(x * f * 3 + 20 + li * 7, z * f * 3 + 20, 6), ridge = 1 - Math.abs(fbm(x * f * 6 + 50, z * f * 6 + li * 13, 4) * 2 - 1);
-      const hgt = base * 0.35 + amp * (n * 0.8 + ridge * 0.6) * (0.55 + 0.45 * Math.abs(Math.sin(a * 1.5 + li)));
-      pos.push(x * R, -4, z * R, x * R, hgt, z * R); kk.push(0, 1); if (i < N) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('k', new THREE.Float32BufferAttribute(kk, 1)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, mtnMats[li]); m.renderOrder = -1; scene.add(m); }); }
 function setMood(m) {
   mode = m; const o = MOODS[m]; skyU.stars.value = m === 'night' ? 1.4 : 0;
-  skyU.top.value.set(o.top); skyU.mid.value.set(o.mid); skyU.bot.value.set(o.bot); skyU.hz.value.set(o.hz); skyU.cl.value.set(o.cl); skyU.cs.value.set(o.cs); skyU.ca.value = o.ca; o.mtn.forEach((c, i) => { mtnMats[i].uniforms.color.value.set(c); mtnMats[i].uniforms.haze.value.set(o.fog).lerp(new THREE.Color(o.hz), 0.4); }); skyU.sunCol.value.set(o.sunC).multiplyScalar(m === 'night' ? 0.15 : 1); skyU.sunDir.value.set(...o.sunP).normalize();
+  skyU.top.value.set(o.top); skyU.mid.value.set(o.mid); skyU.bot.value.set(o.bot); skyU.hz.value.set(o.hz); skyU.cl.value.set(o.cl); skyU.cs.value.set(o.cs); skyU.ca.value = o.ca;  skyU.sunCol.value.set(o.sunC).multiplyScalar(m === 'night' ? 0.15 : 1); skyU.sunDir.value.set(...o.sunP).normalize();
   sun.color.set(o.sunC); sun.intensity = o.sunI; sun.position.set(...o.sunP); hemi.intensity = o.hemi; scene.fog.color.set(o.fog);
   renderer.toneMappingExposure = o.exp; scene.environmentIntensity = o.envI;
   interiorLights.forEach(l => l.intensity = l.userData.base * o.inter);
   projU.k.value = o.proj; applyLights();
   if (bloom) bloom.strength = o.bloom;
   rebuildEnv();
+  skyPhoto(o.photo, (t) => { if (mode !== m) return; photoU.map.value = t; photoU.tint.value.setRGB(...o.tint); photoU.expo.value = o.expo; photoU.lift.value = o.lift || 0; photoU.fogCol.value.copy(scene.fog.color); photoU.yaw.value = (o.yaw || 0) * D2R; skyDome.material = photoMat;
+    if (m !== 'night') { if (!hdrEnv['photo_' + m]) hdrEnv['photo_' + m] = pmrem.fromEquirectangular(t).texture; scene.environment = hdrEnv['photo_' + m]; } });
+  if (!(skyPhotos[o.photo] && skyPhotos[o.photo].image)) skyDome.material = skyMat;   // drawn sky until the photo arrives
 }
 // ---------- light colour control (accent LEDs, ramp & stair 'runway', interior, lamps) ----------
 const LIGHTS = { accent: { c: '#ffc27a', k: 0.25 }, runway: { c: '#ffc27a', k: 0.25 }, interior: { c: '#ffd9ad', k: 0.25 }, lamps: { c: '#ffd9a0', k: 0.25 }, cycle: false };   // default 25% brightness
