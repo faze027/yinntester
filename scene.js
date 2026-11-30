@@ -667,20 +667,25 @@ function starMat(o) {
       if (mode < 0.5) uv = vec2(ang * rep + t * drift + phase, clamp((vW.y - yr.x) / (yr.y - yr.x), 0.0, 1.0));
       else if (mode < 1.5) uv = vec2(ang * rep + t * drift + phase, clamp((r - yr.x) / (yr.y - yr.x), 0.0, 1.0));
       else { float a = atan(vW.z, vW.x) + t * 0.035; vec2 p = vec2(cos(a), sin(a)) * r / yr.y; uv = p * 0.5 + 0.5; }
-      // tile the band with a soft crossfade overlap (no mirroring): each tile's start blends from the previous tile's end
-      const float W = 0.14; float bx = 1.0, x2 = 0.0;
-      if (mode < 1.5) { float x = mod(uv.x * (1.0 - W), 1.0 - W); bx = smoothstep(0.0, W, x); x2 = x + (1.0 - W); uv.x = x; }
-      vec2 st = vec2(mix(crop.x, crop.z, uv.x), mix(crop.y, crop.w, uv.y));
+      // endless painting: the wall is cut into cells along its length; each cell shows a different, randomly placed window
+      // of the painting (WIN = window width as a fraction of the crop), and neighbouring cells crossfade, so the sky never repeats.
+      const float WIN = 0.5, BL = 0.3;
+      float cx = uv.x, ci = floor(cx), cf = fract(cx);
+      float sA = BL * WIN + h(vec2(ci, 3.7)) * (1.0 - WIN - BL * WIN), sB = BL * WIN + h(vec2(ci + 1.0, 3.7)) * (1.0 - WIN - BL * WIN);
+      float uA = sA + cf * WIN, uB = sB + (cf - 1.0) * WIN, bw = smoothstep(1.0 - BL, 1.0, cf);
+      if (mode > 1.5) { uA = uv.x; uB = uv.x; bw = 0.0; }
+      vec2 st = vec2(mix(crop.x, crop.z, uA), mix(crop.y, crop.w, uv.y)), st2 = vec2(mix(crop.x, crop.z, uB), st.y);
       // the paint flows: a slow two-octave warp of the sample position
       vec2 q = st * vec2(9.0, 7.0);
-      st += (vec2(n(q + t * 0.06), n(q + 4.7 - t * 0.05)) - 0.5) * 0.007 + (vec2(n(q * 2.3 - t * 0.09), n(q * 2.1 + 9.1 + t * 0.08)) - 0.5) * 0.003;
-      // texture gradients from the continuous angle, so tile joins and the atan wrap don't pick a blurry mip (no seam lines)
+      vec2 warp = (vec2(n(q + t * 0.06), n(q + 4.7 - t * 0.05)) - 0.5) * 0.007 + (vec2(n(q * 2.3 - t * 0.09), n(q * 2.1 + 9.1 + t * 0.08)) - 0.5) * 0.003;
+      st += warp; st2 += warp;
+      // texture gradients from the continuous angle, so cell joins and the atan wrap don't pick a blurry mip (no seam lines)
       vec2 gx, gy;
-      if (mode < 1.5) { float ax = dFdx(ang), ay = dFdy(ang); ax -= floor(ax + 0.5); ay -= floor(ay + 0.5); float sc = rep * (1.0 - W) * (crop.z - crop.x), vy = (crop.w - crop.y);
+      if (mode < 1.5) { float ax = dFdx(ang), ay = dFdy(ang); ax -= floor(ax + 0.5); ay -= floor(ay + 0.5); float sc = rep * WIN * (crop.z - crop.x), vy = (crop.w - crop.y);
         gx = vec2(ax * sc, dFdx(uv.y) * vy); gy = vec2(ay * sc, dFdy(uv.y) * vy); }
       else { gx = dFdx(st); gy = dFdy(st); }
       vec3 c = vec3(0.05, 0.09, 0.22);
-      if (ready > 0.5) { c = textureGrad(map, st, gx, gy).rgb; if (bx < 1.0) { vec2 q2 = vec2(mix(crop.x, crop.z, x2), st.y); c = mix(textureGrad(map, q2, gx, gy).rgb, c, bx); } }
+      if (ready > 0.5) { c = textureGrad(map, st, gx, gy).rgb; if (bw > 0.0) c = mix(c, textureGrad(map, st2, gx, gy).rgb, bw); }
       // stars and moon breathe: bright warm areas pulse gently
       float lum = dot(c, vec3(0.3, 0.6, 0.1)), warm = smoothstep(0.55, 0.85, lum) * smoothstep(-0.05, 0.15, c.r - c.b);
       c += c * warm * (0.25 + 0.25 * sin(t * 1.6 + h(floor(st * 60.0)) * 6.28));
@@ -693,13 +698,20 @@ function starMat(o) {
   // continuous outer wall: the swirling sky band, drifting slowly round the room
   // continuous outer wall: the swirling sky band, drifting slowly round the room; its outside face carries the painting too,
   // so the animation glows through the podium glass for people outside
-  { const wallMat = starMat({ rep: 9, drift: 0.004, crop: [0, 0.42, 1, 1], yr: [Y0, YT], gain: 1.05 });
-    add(sweep(0, 0, RW, RW + 0.2, 0, 360, C(Y0), C(YT), [starMat({ rep: 10, drift: -0.003, crop: [0, 0.3, 1, 1], yr: [Y0, YT], gain: 1.0, phase: 0.4 }), wallMat, M.blackMetal], 360), furnish, false, false); }
+  // three entrances from the glass corridor: one in line with the main door, two more spaced round the room
+  const ENTR = [OPEN, OPEN + 120, OPEN + 240], EW = 4.0 / RW / D2R / 2, LINTEL = 2.95;
+  const SKY = [0.28, 0.5, 1, 1];   // sky only: no cypress, no village spire
+  { const inner = starMat({ rep: 36, drift: 0.004, crop: SKY, yr: [Y0, YT], gain: 1.05 }), outer = starMat({ rep: 40, drift: -0.003, crop: SKY, yr: [Y0, YT], gain: 1.0, phase: 0.4 }), mats = [outer, inner, M.blackMetal];
+    for (let k = 0; k < ENTR.length; k++) { const a0 = ENTR[k] + EW, a1 = ENTR[(k + 1) % ENTR.length] + (k + 1 === ENTR.length ? 360 : 0) - EW;
+      add(sweep(0, 0, RW, RW + 0.2, a0, a1, C(Y0), C(YT), mats, Math.ceil((a1 - a0) * 1.5)), furnish, false, false); }
+    for (const ad of ENTR) {   // black portal: lintel above, jambs either side
+      add(sweep(0, 0, RW - 0.04, RW + 0.24, ad - EW, ad + EW, C(LINTEL), C(YT), M.blackMetal, 16), furnish, false, false);
+      for (const sg of [-1, 1]) { const [x, z] = polar(0, 0, RW + 0.1, ad + sg * EW); const j = box(0.14, YT - Y0, 0.42, M.blackMetal, x, (Y0 + YT) / 2, z, furnish, false); j.rotation.y = -(ad + sg * EW) * D2R; } } }
   // central drum, outside: the village, hills and cypress beneath the sky, with an opening into the centre
-  add(sweep(0, 0, RD - 0.2, RD, OPEN + HALF, OPEN + 360 - HALF, C(Y0), C(YT), [starMat({ rep: 3, drift: -0.003, crop: [0, 0, 1, 0.62], yr: [Y0, YT], gain: 1.0 }), starMat({ rep: 4, drift: 0.006, crop: [0, 0.4, 1, 1], yr: [Y0, YT], gain: 1.1, phase: 0.3 }), M.blackMetal], 200), furnish, false, false);
+  add(sweep(0, 0, RD - 0.2, RD, OPEN + HALF, OPEN + 360 - HALF, C(Y0), C(YT), [starMat({ rep: 16, drift: -0.003, crop: [0.28, 0, 1, 0.62], yr: [Y0, YT], gain: 1.0 }), starMat({ rep: 13, drift: 0.006, crop: SKY, yr: [Y0, YT], gain: 1.1, phase: 0.3 }), M.blackMetal], 200), furnish, false, false);
   [OPEN + HALF, OPEN - HALF].forEach(ad => { const [x, z] = polar(0, 0, RD - 0.1, ad); const j = box(0.12, YT - Y0, 0.36, M.blackMetal, x, (Y0 + YT) / 2, z, furnish, false); j.rotation.y = -ad * D2R; });
   // floors: the ring floor carries the sky faintly (radius = height in the painting) so you stand inside it; the centre turns the great spiral
-  const ringF = new THREE.Mesh(new THREE.RingGeometry(RD, RW, 180, 1), starMat({ mode: 1, rep: 9, drift: 0.004, crop: [0, 0.42, 1, 1], yr: [RW, RD], gain: 0.26, side: THREE.FrontSide }));
+  const ringF = new THREE.Mesh(new THREE.RingGeometry(RD, RW, 180, 1), starMat({ mode: 1, rep: 36, drift: 0.004, crop: SKY, yr: [RW, RD], gain: 0.26, side: THREE.FrontSide }));
   ringF.rotation.x = -Math.PI / 2; ringF.position.y = Y0 + 0.012; furnish.add(ringF);
   const coreF = new THREE.Mesh(new THREE.CircleGeometry(RD - 0.2, 120), starMat({ mode: 2, crop: [0.24, 0.45, 0.7, 1.0], yr: [0, RD - 0.2], gain: 0.85, side: THREE.FrontSide }));
   coreF.rotation.x = -Math.PI / 2; coreF.position.y = Y0 + 0.012; furnish.add(coreF);
@@ -713,7 +725,7 @@ function starMat(o) {
   starPts.frustumCulled = false; furnish.add(starPts);
   const ceil = new THREE.Mesh(new THREE.CircleGeometry(RW + 0.2, 120), std({ color: 0x05070f, roughness: 1 })); ceil.rotation.x = Math.PI / 2; ceil.position.y = YT + 0.01; furnish.add(ceil);
   // seating: round leather poufs and a few long benches facing the walls
-  for (let i = 0; i < 16; i++) { const a = rr(0, 360), r = rr(9.5, 18); if (Math.abs(((a - OPEN + 540) % 360) - 180) < 12) continue; const [x, z] = polar(0, 0, r, a);
+  for (let i = 0; i < 16; i++) { const a = rr(0, 360), r = rr(9.5, 18); if (ENTR.some(e => Math.abs(((a - e + 540) % 360) - 180) < 14)) continue; const [x, z] = polar(0, 0, r, a);
     const pf0 = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.38, 40), M.leatherDark); pf0.position.set(x, Y0 + 0.19, z); add(pf0, furnish);
     const top = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.06, 12, 40), M.leatherDark); top.rotation.x = Math.PI / 2; top.position.set(x, Y0 + 0.38, z); add(top, furnish, false); }
   for (const a of [70, 160, 250, 330]) { const [x, z] = polar(0, 0, 13.5, a); const b = rbox(3.0, 0.42, 0.6, 0.06, M.leatherDark); b.position.set(x, Y0 + 0.21, z); b.rotation.y = -a * D2R + Math.PI / 2; add(b, furnish); }
