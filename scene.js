@@ -1026,7 +1026,22 @@ const AZ = 0;
   flat(yang, 0.03, M.gravW, land); flat(yin, 0.03, M.gravB, land);
   add(sweep(cx, cz, R, R + 0.4, 0, 360, C(0), C(0.3), M.limeU, 200), land);
   const b1 = new THREE.Mesh(new THREE.SphereGeometry(1.3, 32, 16), M.blackGloss); b1.position.set(cx, 0.85, cz + R / 2); b1.scale.y = 0.7; add(b1, land);
-  const b2 = new THREE.Mesh(new THREE.SphereGeometry(1.3, 32, 16), M.marble); b2.position.set(cx, 0.85, cz - R / 2); b2.scale.y = 0.7; add(b2, land);
+  // the white dot is a bronze boy holding an umbrella; seen from above, the pure-white canopy reads as the yin-yang's white dot
+  { const H = 2.3, k = H / 1.43, hand = [-0.201, 1.274, 0.112];            // boy model: 1.43 m tall, raised right hand (model space)
+    const g = new THREE.Group(); g.position.set(cx, 0.03, cz - R / 2); g.rotation.y = Math.PI / 2; land.add(g);   // facing the pavilion
+    const bronze = (nm) => new THREE.MeshPhysicalMaterial({ color: 0x5e4630, metalness: 0.85, roughness: 0.38, clearcoat: 0.2, normalMap: npcTex(nm, false) });
+    npcLoad('Male_Child_01').then((src) => { const m = src.clone(true); m.traverse(o => { if (o.isMesh) { o.material = bronze(o.material.name + '_normal'); o.castShadow = o.receiveShadow = true; } }); m.scale.setScalar(k); g.add(m); }).catch(e => console.warn('boy', e));
+    const hx = hand[0] * k, hy = hand[1] * k, hz = hand[2] * k, top = hy + 0.95, CR = 1.3;     // canopy 2.6 m across, like the old dot
+    const shaftM = new THREE.MeshPhysicalMaterial({ color: 0x4a3626, metalness: 0.9, roughness: 0.35 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, top - hy + 0.25, 12), shaftM); shaft.position.set(hx, (top + hy - 0.25) / 2, hz); g.add(shaft);
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 8, 24, Math.PI), shaftM); hook.position.set(hx + 0.07, hy - 0.25, hz); hook.rotation.z = Math.PI; g.add(hook);
+    // eight-panel canopy: octagonal dome whose panels sag slightly between the ribs, like real umbrella fabric
+    const domeG = new THREE.SphereGeometry(CR, 8, 10, Math.PI / 8, Math.PI * 2, 0, Math.PI * 0.46);
+    { const pa = domeG.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); const a = Math.atan2(v.z, v.x), rr0 = Math.hypot(v.x, v.z), sag = 1 - 0.06 * Math.pow(Math.abs(Math.cos(a * 4)), 0.5) * (rr0 / CR); pa.setXYZ(i, v.x * sag, v.y, v.z * sag); } domeG.computeVertexNormals(); }
+    const canopyTop = new THREE.Mesh(domeG, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.55, side: THREE.FrontSide, flatShading: true }));
+    const canopyUnder = new THREE.Mesh(domeG, new THREE.MeshPhysicalMaterial({ color: 0x5e4630, metalness: 0.85, roughness: 0.4, side: THREE.BackSide }));
+    for (const c of [canopyTop, canopyUnder]) { c.scale.y = 0.62; c.position.set(hx, top - CR * 0.62 + 0.02, hz); c.castShadow = true; g.add(c); }
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), canopyTop.material); tip.position.set(hx, top + 0.04, hz); g.add(tip); }
   const pg = new THREE.PlaneGeometry(12, 3.5); pg.rotateX(-Math.PI / 2); const pm = new THREE.Mesh(pg, M.paver); pm.position.set(-45, 0.035, 0); add(pm, land, false, true); }
 // plaza sculptures
 [[45, 'Penelope', 2.3, 0.9], [135, 'ShepherdBoy', 1.6, 1.1], [225, 'Gutenberg', 2.1, 1.1], [315, 'Hermes', 2.4, 0.9]].forEach(([a, n, h, ph]) => { const [x, z] = polar(0, 0, 32, a); statue(x, 0, z, n, h, ph, 'bronze', x * 2, z * 2, CUR, M.graniteT); });
