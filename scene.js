@@ -227,6 +227,23 @@ const MAXLEAF = 160000; const leafIM = new THREE.InstancedMesh(leafGeo, leafMat,
 leafIM.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafTex, alphaTest: 0.35, side: THREE.DoubleSide });
 leafIM.castShadow = true; leafIM.receiveShadow = true; leafIM.count = 0; scene.add(leafIM);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+// sakura blossom: clusters of small five-petal flowers, white-to-pink, no veins; a touch of emissive so the pink survives warm dusk light
+const blossomTex = (() => {
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  for (let i = 0; i < 46; i++) {
+    const a = rnd() * 6.283, r = Math.sqrt(rnd()) * S * 0.4, x = S / 2 + Math.cos(a) * r, y = S / 2 + Math.sin(a) * r, fr = rr(9, 15), rot = rnd() * 6.283, k = rr(0.9, 1);
+    for (let p = 0; p < 5; p++) { const pa = rot + p * 1.2566, px = x + Math.cos(pa) * fr * 0.55, py = y + Math.sin(pa) * fr * 0.55;
+      const gr = g.createRadialGradient(x, y, 0, px, py, fr * 0.6); gr.addColorStop(0, `rgb(${235 * k | 0},${200 * k | 0},${212 * k | 0})`); gr.addColorStop(1, `rgb(${255 * k | 0},${246 * k | 0},${248 * k | 0})`);
+      g.fillStyle = gr; g.beginPath(); g.ellipse(px, py, fr * 0.5, fr * 0.36, pa, 0, 6.283); g.fill(); }
+    g.fillStyle = 'rgb(230,170,120)'; g.beginPath(); g.arc(x, y, 1.6, 0, 6.283); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+})();
+const blossomMat = new THREE.MeshStandardMaterial({ map: blossomTex, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.9, emissive: 0xff9fbf, emissiveIntensity: 0.07 });
+const MAXBLOSSOM = 110000, blossomIM = new THREE.InstancedMesh(leafGeo, blossomMat, MAXBLOSSOM);
+blossomIM.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: blossomTex, alphaTest: 0.35, side: THREE.DoubleSide });
+blossomIM.castShadow = true; blossomIM.receiveShadow = true; blossomIM.count = 0; scene.add(blossomIM);
+function blossomC(x, y, z, sx, sy, h, sat, lig) { if (blossomIM.count >= MAXBLOSSOM) return; _e.set(rnd() * 3, rnd() * 3, rnd() * 3); _q.setFromEuler(_e); _m.compose(_v.set(x, y, z), _q, _s.set(sx, sy, sx * rr(0.8, 1.1))); blossomIM.setMatrixAt(blossomIM.count, _m); _c.setHSL(h, sat, lig); blossomIM.setColorAt(blossomIM.count, _c); blossomIM.count++; }
 function leafC(x, y, z, sx, sy, h, sat, lig) { if (leafIM.count >= MAXLEAF) return; _e.set(rnd() * 3, rnd() * 3, rnd() * 3); _q.setFromEuler(_e); _m.compose(_v.set(x, y, z), _q, _s.set(sx, sy, sx * rr(0.8, 1.1))); leafIM.setMatrixAt(leafIM.count, _m); _c.setHSL(h, sat, lig); leafIM.setColorAt(leafIM.count, _c); leafIM.count++; }
 // ---------- groups & helpers ----------
 const ROT = G('YY_NOROT') ? 0 : 74 * D2R;                  // pavilion turned so the grand stair lands facing the courtyard + gallery entrance
@@ -805,7 +822,7 @@ M.petals = new THREE.MeshStandardMaterial({ color: 0xf7d3dc, roughness: 1, trans
 const _Y = new THREE.Vector3(0, 1, 0);
 function limb(p0, p1, r0, r1, parent = land) { const d = new THREE.Vector3().subVectors(p1, p0), L = d.length(); const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, L, 7), M.barkDark); m.position.copy(p0).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(_Y, d.normalize()); return add(m, parent, true, false); }
 function blossom(c, R, n, ry = 0.55) { const white = rnd() < 0.18; for (let i = 0; i < n; i++) { const u = rnd() * 6.283, v = Math.acos(rr(-0.35, 1)), rad = R * Math.cbrt(rr(0.25, 1));
-    leafC(c.x + rad * Math.sin(v) * Math.cos(u), c.y + R * ry * Math.cos(v), c.z + rad * Math.sin(v) * Math.sin(u), rr(0.13, 0.26), rr(0.1, 0.2), rr(0.935, 0.975), white ? rr(0.2, 0.35) : rr(0.62, 0.88), white ? rr(0.88, 0.93) : rr(0.76, 0.88)); } }
+    blossomC(c.x + rad * Math.sin(v) * Math.cos(u), c.y + R * ry * Math.cos(v), c.z + rad * Math.sin(v) * Math.sin(u), rr(0.13, 0.26), rr(0.1, 0.2), rr(0.935, 0.975), white ? rr(0.2, 0.35) : rr(0.62, 0.88), white ? rr(0.88, 0.93) : rr(0.76, 0.88)); } }
 function tree(x, y, z, s = 1) {            // sakura: short leaning trunk, wide spreading limbs, umbrella of blossom
   const lean = rr(-0.3, 0.3), la = rr(0, 6.283), H = rr(1.5, 2.1) * s;
   const base = new THREE.Vector3(x, y, z), top = new THREE.Vector3(x + Math.cos(la) * lean * H, y + H, z + Math.sin(la) * lean * H);
@@ -820,7 +837,6 @@ function tree(x, y, z, s = 1) {            // sakura: short leaning trunk, wide 
     blossom(end, 1.25 * s, 95); blossom(mid.clone().lerp(end, 0.4).add(new THREE.Vector3(0, 0.35 * s, 0)), 0.95 * s, 45);
   }
   blossom(new THREE.Vector3(top.x, top.y + 1.4 * s, top.z), 1.6 * s, 110, 0.45);
-  const pet = new THREE.Mesh(new THREE.CircleGeometry(3.2 * s, 32), M.petals); pet.rotation.x = -Math.PI / 2; pet.position.set(x, y + 0.08, z); land.add(pet);
 }
 function conifer(x, z, s) {                 // niwaki black pine: curving trunk with flat cloud pads
   let p = new THREE.Vector3(x, 0, z); const pts = [p]; const lean = rr(0, 6.283);
@@ -979,7 +995,7 @@ for (let i = 0; i < 120; i++) { const a = rnd() * 6.283, r = rr(PL + 8, 170); co
   if (rnd() < 0.35) conifer(x, z, rr(0.9, 1.3)); else tree(x, 0, z, rr(0.9, 1.35)); }
 for (let a = 0; a < 360; a += 3.4) { if (a < 21 || a > 339 || (a > 84 && a < 96) || (a > 172 && a < 188)) continue; /* keep the avenue + stair approach clear */ const [x, z] = polar(0, 0, PL + 4.0 + rr(-0.4, 0.4), a + rr(-0.8, 0.8)); const az = ((a / 3.4) | 0) % 3 !== 0; const R0 = rr(0.55, 0.8);
   for (let j = 0; j < 14; j++) { const u = rnd() * 6.283, rad = R0 * Math.sqrt(rnd()); if (az) leafC(x + Math.cos(u) * rad, rr(0.25, 0.6), z + Math.sin(u) * rad, rr(0.22, 0.32), rr(0.18, 0.26), rr(0.9, 0.97), rr(0.55, 0.75), rr(0.55, 0.7)); else leafC(x + Math.cos(u) * rad * 0.7, rr(0.3, 0.65), z + Math.sin(u) * rad * 0.7, rr(0.25, 0.35), rr(0.22, 0.3), 0.3, 0.38, rr(0.16, 0.22)); } }
-leafIM.instanceMatrix.needsUpdate = true; if (leafIM.instanceColor) leafIM.instanceColor.needsUpdate = true;
+leafIM.instanceMatrix.needsUpdate = true; if (leafIM.instanceColor) leafIM.instanceColor.needsUpdate = true; blossomIM.instanceMatrix.needsUpdate = true; if (blossomIM.instanceColor) blossomIM.instanceColor.needsUpdate = true;
 const lampLights = [];
 function lamp(x, z) { box(0.12, 4.6, 0.12, M.blackMetal, x, 2.3, z, land); box(0.5, 0.12, 0.22, M.lampGlow, x, 4.65, z, land, false); }
 for (let x = PL + 6; x <= PL + 150; x += 18) { lamp(x, AZ - 6.5); lamp(x, AZ + 6.5); }
