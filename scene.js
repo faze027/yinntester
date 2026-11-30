@@ -1025,23 +1025,30 @@ const AZ = 0;
   const yin = shapeOf([...arc(cx, cz, R, 90, -90, 90), ...arc(cx, cz - R / 2, R / 2, 270, 90).slice(1), ...arc(cx, cz + R / 2, R / 2, -90, 90).slice(1)]);
   flat(yang, 0.03, M.gravW, land); flat(yin, 0.03, M.gravB, land);
   add(sweep(cx, cz, R, R + 0.4, 0, 360, C(0), C(0.3), M.limeU, 200), land);
-  const b1 = new THREE.Mesh(new THREE.SphereGeometry(1.3, 32, 16), M.blackGloss); b1.position.set(cx, 0.85, cz + R / 2); b1.scale.y = 0.7; add(b1, land);
-  // the white dot is a bronze boy holding an umbrella; seen from above, the pure-white canopy reads as the yin-yang's white dot
-  { const H = 2.3, k = H / 1.43, hand = [-0.201, 1.274, 0.112];            // boy model: 1.43 m tall, raised right hand (model space)
-    const g = new THREE.Group(); g.position.set(cx, 0.03, cz - R / 2); g.rotation.y = Math.PI / 2; land.add(g);   // facing the pavilion
-    const bronze = (nm) => new THREE.MeshPhysicalMaterial({ color: 0x5e4630, metalness: 0.85, roughness: 0.38, clearcoat: 0.2, normalMap: npcTex(nm, false) });
-    npcLoad('Male_Child_01').then((src) => { const m = src.clone(true); m.traverse(o => { if (o.isMesh) { o.material = bronze(o.material.name + '_normal'); o.castShadow = o.receiveShadow = true; } }); m.scale.setScalar(k); g.add(m); }).catch(e => console.warn('boy', e));
-    const hx = hand[0] * k, hy = hand[1] * k, hz = hand[2] * k, top = hy + 0.95, CR = 1.3;     // canopy 2.6 m across, like the old dot
-    const shaftM = new THREE.MeshPhysicalMaterial({ color: 0x4a3626, metalness: 0.9, roughness: 0.35 });
+  // the two dots are statues holding umbrellas; seen from above, each canopy reads as the dot:
+  // black half -> bronze boy under a pure-white umbrella; white half -> white-marble girl under a pure-black umbrella
+  const umbrellaStatue = (name, hand, x, z, finish, canopy) => {
+    const H = 2.3, k = H / 1.43, [hx, hy, hz] = hand.map(v => v * k), top = hy + 0.95, CR = 1.3;
+    const g = new THREE.Group(); g.position.set(x, 0.03, z); g.rotation.y = Math.PI / 2; land.add(g);   // facing the pavilion
+    const body = (nm) => finish === 'bronze'
+      ? new THREE.MeshPhysicalMaterial({ color: 0x5e4630, metalness: 0.85, roughness: 0.38, clearcoat: 0.2, normalMap: npcTex(nm, false) })
+      : new THREE.MeshPhysicalMaterial({ color: 0xece8df, roughness: 0.5, clearcoat: 0.05, sheen: 0.3, sheenColor: new THREE.Color(0xfff6ea), normalMap: npcTex(nm, false) });
+    npcLoad(name).then((src) => { const m = src.clone(true); m.traverse(o => { if (o.isMesh) { o.material = body(o.material.name + '_normal'); o.castShadow = o.receiveShadow = true; } }); m.scale.setScalar(k); g.add(m); }).catch(e => console.warn('statue', name, e));
+    const shaftM = new THREE.MeshPhysicalMaterial({ color: finish === 'bronze' ? 0x4a3626 : 0x2a2a2c, metalness: 0.9, roughness: 0.35 });
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, top - hy + 0.25, 12), shaftM); shaft.position.set(hx, (top + hy - 0.25) / 2, hz); g.add(shaft);
-    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 8, 24, Math.PI), shaftM); hook.position.set(hx + 0.07, hy - 0.25, hz); hook.rotation.z = Math.PI; g.add(hook);
-    // eight-panel canopy: octagonal dome whose panels sag slightly between the ribs, like real umbrella fabric
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 8, 24, Math.PI), shaftM); hook.position.set(hx + 0.07 * Math.sign(-hx || 1), hy - 0.25, hz); hook.rotation.z = Math.PI; g.add(hook);
+    // eight-panel canopy whose panels sag slightly between the ribs, like real umbrella fabric
     const domeG = new THREE.SphereGeometry(CR, 8, 10, Math.PI / 8, Math.PI * 2, 0, Math.PI * 0.46);
-    { const pa = domeG.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); const a = Math.atan2(v.z, v.x), rr0 = Math.hypot(v.x, v.z), sag = 1 - 0.06 * Math.pow(Math.abs(Math.cos(a * 4)), 0.5) * (rr0 / CR); pa.setXYZ(i, v.x * sag, v.y, v.z * sag); } domeG.computeVertexNormals(); }
-    const canopyTop = new THREE.Mesh(domeG, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.55, side: THREE.FrontSide, flatShading: true }));
-    const canopyUnder = new THREE.Mesh(domeG, new THREE.MeshPhysicalMaterial({ color: 0x5e4630, metalness: 0.85, roughness: 0.4, side: THREE.BackSide }));
-    for (const c of [canopyTop, canopyUnder]) { c.scale.y = 0.62; c.position.set(hx, top - CR * 0.62 + 0.02, hz); c.castShadow = true; g.add(c); }
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), canopyTop.material); tip.position.set(hx, top + 0.04, hz); g.add(tip); }
+    { const pa = domeG.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); const a = Math.atan2(v.z, v.x), r0 = Math.hypot(v.x, v.z), sag = 1 - 0.06 * Math.pow(Math.abs(Math.cos(a * 4)), 0.5) * (r0 / CR); pa.setXYZ(i, v.x * sag, v.y, v.z * sag); } domeG.computeVertexNormals(); }
+    const topM = canopy === 'white'
+      ? new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.55, flatShading: true })
+      : new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.9, metalness: 0, envMapIntensity: 0.2, flatShading: true });
+    const underM = new THREE.MeshPhysicalMaterial({ color: canopy === 'white' ? 0x5e4630 : 0x141414, metalness: canopy === 'white' ? 0.85 : 0.2, roughness: 0.45, side: THREE.BackSide });
+    for (const mt of [topM, underM]) { const c = new THREE.Mesh(domeG, mt); c.scale.y = 0.62; c.position.set(hx, top - CR * 0.62 + 0.02, hz); c.castShadow = true; g.add(c); }
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), topM); tip.position.set(hx, top + 0.04, hz); g.add(tip);
+  };
+  umbrellaStatue('Male_Child_01', [-0.201, 1.274, 0.112], cx, cz - R / 2, 'bronze', 'white');
+  umbrellaStatue('Female_Child_01', [0.167, 1.283, 0.138], cx, cz + R / 2, 'marble', 'black');
   const pg = new THREE.PlaneGeometry(12, 3.5); pg.rotateX(-Math.PI / 2); const pm = new THREE.Mesh(pg, M.paver); pm.position.set(-45, 0.035, 0); add(pm, land, false, true); }
 // plaza sculptures
 [[45, 'Penelope', 2.3, 0.9], [135, 'ShepherdBoy', 1.6, 1.1], [225, 'Gutenberg', 2.1, 1.1], [315, 'Hermes', 2.4, 0.9]].forEach(([a, n, h, ph]) => { const [x, z] = polar(0, 0, 32, a); statue(x, 0, z, n, h, ph, 'bronze', x * 2, z * 2, CUR, M.graniteT); });
@@ -1140,129 +1147,102 @@ views['Water garden'] = [[...rotP(-3.2, 9.6), 6.9].filter(() => true), [...rotP(
 let tween = null, autoRot = true;
 function goView(name) { const [p, t] = views[name]; tween = { p0: camera.position.clone(), t0: controls.target.clone(), p1: new THREE.Vector3(...p), t1: new THREE.Vector3(...t), s: performance.now() }; autoRot = false; }
 controls.addEventListener('start', () => { autoRot = false; tween = null; });
-// ---------- UI: view menu, mood switch, guided tour, captions, lighting panel ----------
-const VIEW_INFO = {
-  'Exterior': ['Outside', 'The pavilion on its granite podium, set in a sakura park.'],
-  'Avenue': ['Outside', 'The approach along the main axis, lamps and blossom either side.'],
-  'Arrival': ['Outside', 'The grand stair rising to the deck and the gallery doors.'],
-  'Sakura avenue': ['Outside', 'A double row of cherry trees framing the reflecting canal.'],
-  'Plan': ['Outside', 'Looking straight down: the yin and yang halves of the plan.'],
-  'Immersive': ['Inside', 'Step inside The Starry Night: Van Gogh\'s sky all around, its great swirl turning at the centre.'],
-  'Atrium': ['Inside', 'The double-height atrium and its living green wall.'],
-  'Cafe lounge': ['Inside', 'Bar, pendants and lounge seating beside the green wall.'],
-  'Water garden': ['Inside', 'A black mirror pool and fire lounge under the floating gallery.'],
-  'Ramp': ['Inside', 'The timber ramp spiralling up to the upper gallery.'],
-  'Upper gallery': ['Inside', 'Twelve public-domain masterpieces, from Botticelli to Van Gogh, under picture lights.'],
-};
-const TOUR = ['Exterior', 'Avenue', 'Arrival', 'Immersive', 'Atrium', 'Cafe lounge', 'Water garden', 'Ramp', 'Upper gallery', 'Sakura avenue', 'Plan'];
-let tour = null; let uiOnView = () => {}; let uiOnMood = () => {};
-const goViewBase = goView;
-goView = function (name) { goViewBase(name); uiOnView(name); };
+// ---------- UI: minimal — icon toolbar, view chips, lighting panel ----------
+let uiOnMood = () => {};
 const setMoodBase = setMood;
 setMood = function (m) { setMoodBase(m); uiOnMood(m); };
-controls.addEventListener('start', () => { if (tour) stopTour(); });
-function startTour() { tour = { i: 0, next: performance.now() + 6500 }; goView(TOUR[0]); uiOnView(TOUR[0], true); }
-function stopTour() { tour = null; uiOnView(null); }
-function tourTick() { if (tour && performance.now() > tour.next) { tour.i = (tour.i + 1) % TOUR.length; tour.next = performance.now() + 6500; goView(TOUR[tour.i]); } }
+const goViewBase = goView; let uiOnView = () => {};
+goView = function (name) { goViewBase(name); uiOnView(name); };
 try {
   const host = canvas.parentElement || document.body;
   if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
   const css = document.createElement('style');
   css.textContent = `
-  .yy{--ink:rgba(16,16,20,.66);--line:rgba(255,255,255,.16);--fg:#f3efe8;--mut:rgba(243,239,232,.66);--acc:#ffc27a;font:500 13px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--fg)}
+  .yy{--ink:rgba(14,14,18,.58);--line:rgba(255,255,255,.14);--fg:#f3efe8;--acc:#ffc27a;font:500 12.5px/1 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--fg)}
   .yy *{box-sizing:border-box}
-  .yy button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--ink);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:999px;padding:8px 13px;min-height:36px;white-space:nowrap;transition:background .2s,border-color .2s}
-  .yy button:hover{border-color:rgba(255,255,255,.34)}
+  .yy button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;border-radius:999px;display:inline-grid;place-items:center;transition:background .2s,color .2s,opacity .2s}
   .yy button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-  .yy button[aria-pressed="true"]{background:rgba(255,194,122,.28);border-color:rgba(255,194,122,.7)}
-  .yy-scrim{position:absolute;left:0;right:0;top:0;height:120px;background:linear-gradient(rgba(10,10,14,.45),rgba(10,10,14,0));pointer-events:none;z-index:4}
-  .yy-top{position:absolute;left:14px;right:14px;top:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;z-index:5;pointer-events:none}
+  .yy-bar{display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;background:var(--ink);border:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  .yy-ico{width:36px;height:36px;opacity:.72}
+  .yy-ico:hover{opacity:1;background:rgba(255,255,255,.08)}
+  .yy-ico[aria-pressed="true"]{opacity:1;background:rgba(255,194,122,.22);color:#ffd7a8}
+  .yy-ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .yy-sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+  .yy-top{position:absolute;left:16px;right:16px;top:16px;display:flex;justify-content:space-between;align-items:center;z-index:5;pointer-events:none}
   .yy-top>*{pointer-events:auto}
-  .yy-brand{font:600 12px/1.2 system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;text-shadow:0 1px 4px rgba(0,0,0,.6);padding-top:10px}
-  .yy-brand small{display:block;font-weight:400;letter-spacing:.04em;text-transform:none;opacity:.75;margin-top:4px;font-size:11px}
-  .yy-tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-  .yy-seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;background:var(--ink);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:2px}
-  .yy-seg button{border:0;background:none;backdrop-filter:none;min-height:32px;padding:6px 11px}
-  .yy-views{position:absolute;left:0;right:0;bottom:14px;z-index:5;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
-  .yy-row{display:flex;gap:6px;max-width:100%;overflow-x:auto;padding:2px 14px;scrollbar-width:none;pointer-events:auto}
-  .yy-row::-webkit-scrollbar{display:none}
-  .yy-grp{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--mut);align-self:center;padding:0 4px 0 6px}
-  .yy-cap{max-width:min(520px,calc(100% - 28px));text-align:center;padding:10px 16px;border-radius:14px;background:var(--ink);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;transform:translateY(6px);transition:opacity .5s,transform .5s;pointer-events:none}
-  .yy-cap.on{opacity:1;transform:none}
-  .yy-cap b{display:block;font-size:15px;margin-bottom:3px}
-  .yy-cap span{color:var(--mut);font-weight:400}
-  .yy-cap i{display:block;height:2px;margin-top:8px;background:rgba(255,255,255,.14);border-radius:2px;overflow:hidden;font-style:normal}
-  .yy-cap i::after{content:"";display:block;height:100%;width:var(--p,0%);background:var(--acc)}
-  .yy-panel{position:absolute;right:14px;top:64px;width:min(300px,calc(100% - 28px));max-height:calc(100% - 200px);overflow:auto;display:none;padding:14px;border-radius:16px;background:rgba(16,16,20,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);z-index:6}
+  .yy-mark{font:600 11px/1 system-ui,sans-serif;letter-spacing:.32em;text-transform:uppercase;opacity:.85;text-shadow:0 1px 4px rgba(0,0,0,.5);pointer-events:none}
+  .yy-views{position:absolute;left:0;right:0;bottom:16px;display:flex;justify-content:center;z-index:5;pointer-events:none;padding:0 12px}
+  .yy-views .yy-bar{pointer-events:auto;max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .yy-views .yy-bar::-webkit-scrollbar{display:none}
+  .yy-chip{padding:9px 13px;white-space:nowrap;opacity:.72}
+  .yy-chip:hover{opacity:1;background:rgba(255,255,255,.08)}
+  .yy-chip[aria-pressed="true"]{opacity:1;background:rgba(255,255,255,.16)}
+  .yy-panel{position:absolute;right:16px;top:64px;width:min(260px,calc(100% - 32px));display:none;padding:12px 14px;border-radius:16px;background:rgba(14,14,18,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);z-index:6}
   .yy-panel.on{display:block}
-  .yy-panel h3{margin:0 0 8px;font-size:13px}
-  .yy-panel label.c{display:grid;grid-template-columns:1fr 44px;gap:6px;align-items:center;margin:10px 0 2px}
-  .yy-panel input[type=color]{width:44px;height:30px;border:0;background:none;padding:0;cursor:pointer}
-  .yy-panel input[type=range]{width:100%;accent-color:var(--acc)}
-  .yy-panel .pr{display:flex;flex-wrap:wrap;gap:6px}
-  .yy-panel .pr button{min-height:30px;padding:6px 11px;backdrop-filter:none}
-    .yy-brand em{display:block;font-style:normal;font-weight:400;letter-spacing:.02em;text-transform:none;opacity:.55;margin-top:3px;font-size:10.5px}
-  @media (min-width:900px){.yy-row{flex-wrap:wrap;justify-content:center;overflow:visible}}
-  @media (max-width:720px){.yy-brand small,.yy-brand em{display:none}.yy-views{bottom:10px}.yy-tools .yy-hide-sm{display:none}}
-  @media (prefers-reduced-motion:reduce){.yy-cap{transition:none}}`;
+  .yy-row{display:grid;grid-template-columns:22px 1fr 28px;gap:10px;align-items:center;margin:8px 0}
+  .yy-row svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
+  .yy-row input[type=range]{width:100%;accent-color:var(--acc)}
+  .yy-row input[type=color]{width:28px;height:28px;border:0;padding:0;background:none;cursor:pointer;border-radius:50%}
+  .yy-sw{display:flex;gap:8px;justify-content:space-between;margin-top:10px}
+  .yy-sw button{width:24px;height:24px;border:1px solid var(--line)}
+  .yy-sw button[data-cyc]{background:conic-gradient(#ff6b6b,#ffd166,#6bff95,#6bc6ff,#c06bff,#ff6b6b)}
+  @media (max-width:640px){.yy-mark{display:none}.yy-top{justify-content:flex-end}.yy-ico{width:34px;height:34px}}`;
   document.head.appendChild(css);
   const root = document.createElement('div'); root.className = 'yy'; host.appendChild(root);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
-  const btn = (label, fn, parent) => { const b = el('button', null, label); b.type = 'button'; b.onclick = fn; parent.appendChild(b); return b; };
+  const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const ICON = {
+    day: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+    dusk: svg('<path d="M17 18a5 5 0 0 0-10 0"/><path d="M12 9v-6M4.2 10.2l1.4 1.4M2 18h2M20 18h2M18.4 11.6l1.4-1.4M23 22H1M16 5l-4 4-4-4"/>'),
+    night: svg('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+    roof: svg('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'),
+    lights: svg('<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2.3h6c0-1.1.4-1.8 1-2.3A7 7 0 0 0 12 2z"/>'),
+    people: svg('<circle cx="9" cy="7" r="3.2"/><path d="M3 21v-1.5A5.5 5.5 0 0 1 8.5 14h1A5.5 5.5 0 0 1 15 19.5V21"/><circle cx="17.5" cy="8" r="2.5"/><path d="M17 14h.5a4.5 4.5 0 0 1 4.5 4.5V21"/>'),
+    accent: svg('<path d="M3 12h18"/><path d="M6 8h12M6 16h12" opacity=".5"/>'),
+    runway: svg('<path d="M4 20h4v-4h4v-4h4V8h4"/>'),
+    interior: svg('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>'),
+    lamps: svg('<path d="M12 21V9"/><path d="M8 9h8l-2-6h-4z"/>'),
+  };
+  const ibtn = (key, label, fn, parent) => { const b = el('button', 'yy-ico', ICON[key]); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.onclick = fn; parent.appendChild(b); return b; };
 
-  // top bar: title left, tools right
-  root.appendChild(el('div', 'yy-scrim'));
+  // top: wordmark + one icon bar
   const top = el('div', 'yy-top'); root.appendChild(top);
-  top.appendChild(el('div', 'yy-brand', 'Yin · Yang Gallery<small>A pavilion of light and shadow</small><em>Drag to orbit · scroll to zoom · right-drag to pan · 1–9 views · T tour · N time of day</em>'));
-  const tools = el('div', 'yy-tools'); top.appendChild(tools);
-  const tourB = btn('▶ Tour', () => (tour ? stopTour() : startTour()), tools);
-  const seg = el('div', 'yy-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Time of day'); tools.appendChild(seg);
-  const moodB = {}; [['day', 'Day'], ['dusk', 'Dusk'], ['night', 'Night']].forEach(([k, l]) => { moodB[k] = btn(l, () => setMood(k), seg); });
-  const roofB = btn('Roof', () => { roofGroup.visible = !roofGroup.visible; roofB.setAttribute('aria-pressed', String(!roofGroup.visible)); roofB.textContent = roofGroup.visible ? 'Roof' : 'Roof off'; }, tools); roofB.classList.add('yy-hide-sm');
-  const pplB = btn('People', () => { NPCS.visible = NPCS.visible === false; NPCS.forEach(m => m.visible = NPCS.visible); pplB.setAttribute('aria-pressed', String(NPCS.visible === false)); pplB.textContent = NPCS.visible === false ? 'People off' : 'People'; }, tools);
-  const lightB = btn('Lights', () => { const on = !panel.classList.contains('on'); panel.classList.toggle('on', on); lightB.setAttribute('aria-pressed', String(on)); }, tools);
+  top.appendChild(el('div', 'yy-mark', 'Yin · Yang'));
+  const bar = el('div', 'yy-bar'); top.appendChild(bar);
+  const moodB = {}; [['day', 'Day'], ['dusk', 'Golden hour'], ['night', 'Night']].forEach(([k, l]) => { moodB[k] = ibtn(k, l, () => setMood(k), bar); });
+  bar.appendChild(el('span', 'yy-sep'));
+  const roofB = ibtn('roof', 'Roof', () => { roofGroup.visible = !roofGroup.visible; roofB.setAttribute('aria-pressed', String(roofGroup.visible)); }, bar); roofB.setAttribute('aria-pressed', 'true');
+  const pplB = ibtn('people', 'People', () => { NPCS.visible = NPCS.visible === false; NPCS.forEach(m => m.visible = NPCS.visible); pplB.setAttribute('aria-pressed', String(NPCS.visible !== false)); }, bar); pplB.setAttribute('aria-pressed', 'true');
+  const lightB = ibtn('lights', 'Lights', () => { const on = !panel.classList.contains('on'); panel.classList.toggle('on', on); lightB.setAttribute('aria-pressed', String(on)); }, bar);
 
-  // lighting panel
+  // lighting panel: one row per group (icon, brightness, colour), presets as swatches
   const panel = el('div', 'yy-panel'); root.appendChild(panel);
-  const rows = [['accent', 'Building accent LEDs'], ['runway', 'Ramp & stair LEDs'], ['interior', 'Ceiling & interior lights'], ['lamps', 'Lamps & pendants']];
-  panel.innerHTML = '<h3>Lighting</h3>' + rows.map(([k, l]) => `<label class="c">${l}<input type="color" data-k="${k}" value="${LIGHTS[k].c}"></label><input type="range" min="0" max="2" step="0.05" value="${LIGHTS[k].k}" data-b="${k}" aria-label="${l} brightness">`).join('') +
-    '<h3 style="margin-top:14px">Presets</h3><div class="pr" data-presets></div><label style="display:flex;gap:8px;align-items:center;margin-top:12px;cursor:pointer"><input type="checkbox" data-cycle> Colour cycle (accent + ramp)</label>';
-  const pr = panel.querySelector('[data-presets]');
-  function sync() { panel.querySelectorAll('[data-k]').forEach(e => e.value = LIGHTS[e.dataset.k].c); panel.querySelectorAll('[data-b]').forEach(e => e.value = LIGHTS[e.dataset.b].k); panel.querySelector('[data-cycle]').checked = LIGHTS.cycle; }
-  Object.entries(PRESETS).forEach(([n, cs]) => { const b = btn(n, () => { ['accent', 'runway', 'interior', 'lamps'].forEach((k, i) => LIGHTS[k].c = cs[i]); LIGHTS.cycle = false; sync(); applyLights(); }, pr); b.style.background = cs[0] + '33'; });
+  const rows = [['accent', 'Accent'], ['runway', 'Ramp & stair'], ['interior', 'Ceiling & interior'], ['lamps', 'Lamps']];
+  panel.innerHTML = rows.map(([k, l]) => `<label class="yy-row" title="${l}">${ICON[k]}<input type="range" min="0" max="2" step="0.05" value="${LIGHTS[k].k}" data-b="${k}" aria-label="${l} brightness"><input type="color" data-k="${k}" value="${LIGHTS[k].c}" aria-label="${l} colour"></label>`).join('') + '<div class="yy-sw" data-presets></div>';
+  const sw = panel.querySelector('[data-presets]');
+  function sync() { panel.querySelectorAll('[data-k]').forEach(e => e.value = LIGHTS[e.dataset.k].c); panel.querySelectorAll('[data-b]').forEach(e => e.value = LIGHTS[e.dataset.b].k); }
+  Object.entries(PRESETS).forEach(([n, cs]) => { const b = el('button'); b.type = 'button'; b.title = n; b.setAttribute('aria-label', n); b.style.background = cs[0]; b.onclick = () => { ['accent', 'runway', 'interior', 'lamps'].forEach((k, i) => LIGHTS[k].c = cs[i]); LIGHTS.cycle = false; sync(); applyLights(); }; sw.appendChild(b); });
+  { const b = el('button'); b.type = 'button'; b.dataset.cyc = ''; b.title = 'Colour cycle'; b.setAttribute('aria-label', 'Colour cycle'); b.onclick = () => { LIGHTS.cycle = !LIGHTS.cycle; b.setAttribute('aria-pressed', String(LIGHTS.cycle)); if (!LIGHTS.cycle) applyLights(); }; sw.appendChild(b); }
   window.__yyLightsSync = () => panel.querySelectorAll('[data-k]').forEach(e => e.value = LIGHTS[e.dataset.k].c);
-  panel.addEventListener('input', (e) => { const t = e.target; if (t.dataset.k) { LIGHTS[t.dataset.k].c = t.value; LIGHTS.cycle = false; panel.querySelector('[data-cycle]').checked = false; } if (t.dataset.b) LIGHTS[t.dataset.b].k = +t.value; if (t.dataset.cycle !== undefined) LIGHTS.cycle = t.checked; applyLights(); });
+  panel.addEventListener('input', (e) => { const t = e.target; if (t.dataset.k) { LIGHTS[t.dataset.k].c = t.value; LIGHTS.cycle = false; } if (t.dataset.b) LIGHTS[t.dataset.b].k = +t.value; applyLights(); });
   ['pointerdown', 'wheel', 'touchstart'].forEach(ev => root.addEventListener(ev, e => { if (e.target !== root) e.stopPropagation(); }, { passive: true }));
 
-  // bottom: caption card + grouped view chips
-  const bottom = el('div', 'yy-views'); root.appendChild(bottom);
-  const cap = el('div', 'yy-cap', '<b></b><span></span><i></i>'); cap.setAttribute('aria-live', 'polite'); bottom.appendChild(cap);
-  const row = el('div', 'yy-row'); bottom.appendChild(row);
+  // bottom: view chips, outside | inside
+  const vw = el('div', 'yy-views'); root.appendChild(vw); const vbar = el('div', 'yy-bar'); vw.appendChild(vbar);
+  const INSIDE = new Set(['Immersive', 'Atrium', 'Cafe lounge', 'Water garden', 'Ramp', 'Upper gallery']);
+  const names = Object.keys(views), order = [...names.filter(n => !INSIDE.has(n)), null, ...names.filter(n => INSIDE.has(n))];
   const viewB = {};
-  ['Outside', 'Inside'].forEach(g => { row.appendChild(el('span', 'yy-grp', g)); Object.keys(views).filter(v => (VIEW_INFO[v] || ['Outside'])[0] === g).forEach(v => { viewB[v] = btn(v, () => { if (tour) stopTour(); goView(v); }, row); }); });
+  order.forEach(n => { if (n === null) { vbar.appendChild(el('span', 'yy-sep')); return; } const b = el('button', 'yy-chip', n === 'Cafe lounge' ? 'Café' : n === 'Upper gallery' ? 'Gallery' : n === 'Sakura avenue' ? 'Sakura' : n === 'Water garden' ? 'Water' : n); b.type = 'button'; b.onclick = () => goView(n); vbar.appendChild(b); viewB[n] = b; });
 
-  let capTimer = 0;
-  uiOnView = (name) => {
-    Object.entries(viewB).forEach(([v, b]) => b.setAttribute('aria-pressed', String(v === name)));
-    tourB.textContent = tour ? '■ Stop tour' : '▶ Tour'; tourB.setAttribute('aria-pressed', String(!!tour));
-    clearTimeout(capTimer);
-    if (!name) { cap.classList.remove('on'); return; }
-    const info = VIEW_INFO[name]; cap.querySelector('b').textContent = name; cap.querySelector('span').textContent = info ? info[1] : '';
-    cap.querySelector('i').style.display = tour ? 'block' : 'none'; cap.classList.add('on');
-    if (!tour) capTimer = setTimeout(() => cap.classList.remove('on'), 4500);
-    viewB[name] && viewB[name].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-  };
+  uiOnView = (name) => { Object.entries(viewB).forEach(([v, b]) => b.setAttribute('aria-pressed', String(v === name))); viewB[name] && viewB[name].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); };
   uiOnMood = (m) => Object.entries(moodB).forEach(([k, b]) => b.setAttribute('aria-pressed', String(k === m)));
   uiOnMood(mode);
-  window.__yyTourBar = () => { if (tour) cap.querySelector('i').style.setProperty('--p', (100 * (1 - (tour.next - performance.now()) / 6500)).toFixed(1) + '%'); };
 
   addEventListener('keydown', (e) => {
     if (e.target.closest && e.target.closest('input,textarea')) return;
-    const names = Object.keys(views);
-    if (/^[1-9]$/.test(e.key) && names[+e.key - 1]) { if (tour) stopTour(); goView(names[+e.key - 1]); }
-    else if (e.key === 't' || e.key === 'T') tour ? stopTour() : startTour();
+    const ns = Object.keys(views);
+    if (/^[1-9]$/.test(e.key) && ns[+e.key - 1]) goView(ns[+e.key - 1]);
     else if (e.key === 'n' || e.key === 'N') { const o = ['day', 'dusk', 'night']; setMood(o[(o.indexOf(mode) + 1) % 3]); }
-    else if (e.key === 'Escape' && tour) stopTour();
   });
 } catch (e) { console.warn('ui', e); }
 function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); if (composer) composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -1274,7 +1254,6 @@ function animate() {
   if (LIGHTS.cycle) { const t = projU.t.value; const c = new THREE.Color(); c.setHSL((t * 0.05) % 1, 0.9, 0.6); LIGHTS.accent.c = '#' + c.getHexString(); c.setHSL((t * 0.05 + 0.33) % 1, 0.9, 0.6); LIGHTS.runway.c = '#' + c.getHexString(); applyLights(); if (window.__yyLightsSync) window.__yyLightsSync(); }
   if (tween) { const k = Math.min(1, (performance.now() - tween.s) / 1600), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; camera.position.lerpVectors(tween.p0, tween.p1, e); controls.target.lerpVectors(tween.t0, tween.t1, e); if (k >= 1) tween = null; }
   else if (autoRot) { const p = camera.position.clone().sub(controls.target); p.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.0009); camera.position.copy(controls.target).add(p); }
-  tourTick(); if (window.__yyTourBar) window.__yyTourBar();
   controls.update();
   if (composer) composer.render(); else renderer.render(scene, camera);
 }
