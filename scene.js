@@ -60,20 +60,23 @@ const skyMat = new THREE.ShaderMaterial({
 });
 const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1200, 64, 32), skyMat); scene.add(skyDome);
 // real sky + landscape panoramas (Poly Haven, CC0): shown as the background, graded per mood
-const photoU = { map: { value: null }, tint: { value: new THREE.Color(1, 1, 1) }, expo: { value: 1 }, stars: skyU.stars, lift: { value: 0 }, fogCol: { value: new THREE.Color() }, yaw: { value: 0 } };
+const photoU = { map: { value: null }, tint: { value: new THREE.Color(1, 1, 1) }, expo: { value: 1 }, stars: skyU.stars, lift: { value: 0 }, fogCol: { value: new THREE.Color() }, yaw: { value: 0 }, soft: { value: 2.6 } };
 const photoMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: photoU,
   vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D map; uniform vec3 tint, fogCol; uniform float expo, stars, lift, yaw; varying vec3 vP;
+  fragmentShader: `uniform sampler2D map; uniform vec3 tint, fogCol; uniform float expo, stars, lift, yaw, soft; varying vec3 vP;
   void main(){ vec3 d = normalize(vP); float a = atan(d.z, d.x);
-    // below the horizon show only the photo's far valley (squeezed into a thin band), never its foreground, then fade into the ground haze
-    float el = asin(clamp(d.y, -1.0, 1.0)), elS = el < 0.0 ? -0.022 * smoothstep(0.0, -0.09, el) : el;
+    // the photos were taken from a hilltop: drop them so the foot of the mountains sits on our horizon,
+    // and below it show only the valley floor (squeezed into a thin band) fading into the ground haze
+    const float OFF = -0.08;   // ~4.6 degrees
+    float el = asin(clamp(d.y, -1.0, 1.0)), elS = el >= 0.0 ? el + OFF : OFF - 0.035 * smoothstep(0.0, -0.08, el);
     vec2 uv = vec2((a + yaw) / 6.28318 + 0.5, elS / 3.14159 + 0.5);
     float ax = dFdx(a), ay = dFdy(a); ax -= 6.28318 * floor(ax / 6.28318 + 0.5); ay -= 6.28318 * floor(ay / 6.28318 + 0.5);
-    vec2 gx = vec2(ax / 6.28318, dFdx(uv.y)), gy = vec2(ay / 6.28318, dFdy(uv.y));   // no seam where the panorama wraps
-    vec3 c = textureGrad(map, uv, gx, gy).rgb * expo * tint + lift;
-    c = mix(c, fogCol, smoothstep(-0.004, -0.06, el));
+    vec2 gx = vec2(ax / 6.28318, dFdx(uv.y)) * soft, gy = vec2(ay / 6.28318, dFdy(uv.y)) * soft;   // no seam at the wrap; 'soft' adds a gentle distance blur
+    vec3 raw = textureGrad(map, uv, gx, gy).rgb, c = raw * expo * tint + lift;
+    float skyMask = smoothstep(0.42, 0.6, dot(raw, vec3(0.3, 0.55, 0.15)));   // bright = open sky, darker = mountains
+    c = mix(c, fogCol, smoothstep(0.0, -0.045, el));
     if (stars > 0.0 && d.y > 0.0) { vec2 sp = vec2(a * 120.0, asin(d.y) * 120.0); vec2 id = floor(sp); vec2 f = fract(sp) - 0.5; float r = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
-      float st = step(0.982, r) * smoothstep(0.32, 0.0, length(f)) * (0.4 + 0.6 * fract(r * 91.7)); c += vec3(0.85, 0.9, 1.0) * st * stars * smoothstep(0.03, 0.3, d.y); }
+      float st = step(0.982, r) * smoothstep(0.32, 0.0, length(f)) * (0.4 + 0.6 * fract(r * 91.7)); c += vec3(0.85, 0.9, 1.0) * st * stars * skyMask; }
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }` });
@@ -999,8 +1002,8 @@ scene.fog = new THREE.Fog(0xdde5ea, 180, 980);
 
 let mode = 'dusk';
 const MOODS = {
-  day: { photo: 'kiara_5_noon', yaw: 105, tint: [1, 1, 1], expo: 1.0, top: 0x2f74d0, mid: 0x9cc6ec, hz: 0xeef4f6, bot: 0xc9ccc4, cl: 0xffffff, cs: 0xaebccc, ca: 0.42, sunC: 0xfff3e2, sunI: 3.4, sunP: [42, 117, -84], hemi: 0.55, fog: 0x8f8a7c, exp: 1.0, envI: 0.9, inter: 0.25, led: 0.4, lamp: 0.2, proj: 0.9, bloom: 0.15 },
-  dusk: { photo: 'kiara_8_sunset', yaw: 180, tint: [1, 1, 1], expo: 1.0, top: 0x2a3f8a, mid: 0xee8f78, hz: 0xffc47e, bot: 0x5a4048, cl: 0xffc58e, cs: 0x8f5c80, ca: 0.5, sunC: 0xffb36b, sunI: 2.6, sunP: [-110, 31, -98], hemi: 0.42, fog: 0x8c7a5e, exp: 1.08, envI: 0.75, inter: 0.8, led: 3.0, lamp: 3.0, proj: 1.25, bloom: 0.45 },
+  day: { photo: 'kiara_5_noon', yaw: 105, tint: [1, 1, 1], expo: 1.0, top: 0x2f74d0, mid: 0x9cc6ec, hz: 0xeef4f6, bot: 0xc9ccc4, cl: 0xffffff, cs: 0xaebccc, ca: 0.42, sunC: 0xfff3e2, sunI: 3.4, sunP: [42, 117, -84], hemi: 0.55, fog: 0x7a6b54, exp: 1.0, envI: 0.9, inter: 0.25, led: 0.4, lamp: 0.2, proj: 0.9, bloom: 0.15 },
+  dusk: { photo: 'kiara_8_sunset', yaw: 180, tint: [1, 1, 1], expo: 1.0, top: 0x2a3f8a, mid: 0xee8f78, hz: 0xffc47e, bot: 0x5a4048, cl: 0xffc58e, cs: 0x8f5c80, ca: 0.5, sunC: 0xffb36b, sunI: 2.6, sunP: [-110, 31, -98], hemi: 0.42, fog: 0x675d48, exp: 1.08, envI: 0.75, inter: 0.8, led: 3.0, lamp: 3.0, proj: 1.25, bloom: 0.45 },
   night: { photo: 'kiara_9_dusk', yaw: 180, tint: [0.13, 0.17, 0.32], expo: 1.0, lift: 0.004, top: 0x050a1a, mid: 0x18275a, hz: 0x3a4a80, bot: 0x0c0d12, cl: 0x4a5788, cs: 0x10162e, ca: 0.32, sunC: 0x8fa6ff, sunI: 0.45, sunP: [-60, 90, 50], hemi: 0.12, fog: 0x0f1220, exp: 1.08, envI: 0.3, inter: 0.85, led: 3.2, lamp: 4.0, proj: 1.4, bloom: 0.42 },
 };
 function setMood(m) {
