@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yin Yang Gallery</title>
+<meta name="description" content="An interactive 3D walkthrough of the Yin Yang Gallery pavilion: explore it by day, dusk or night, inside and out.">
+<style>
+/* VOICE quiet, architectural · IDEA a model on a plinth at dusk · PICTURE the live 3D model, full bleed · COLOUR night ink + warm LED · TYPE system sans · LAYOUT canvas fills screen, notes in a drawer */
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#111214;color:#efebe3;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#wrap{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#111214;z-index:9;transition:opacity .8s}
+#load.hide{opacity:0;pointer-events:none}
+#load .in{text-align:center}#load .t{font-weight:600;letter-spacing:.28em;text-transform:uppercase;font-size:13px}#load .s{opacity:.65;font-size:12px;margin-top:8px}#load .bar{width:160px;height:2px;margin:18px auto 0;background:rgba(255,255,255,.12);overflow:hidden;border-radius:2px}#load .bar i{display:block;width:40%;height:100%;background:#ffc27a;animation:yyl 1.4s ease-in-out infinite}@keyframes yyl{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}#load .mark{width:44px;height:44px;margin:0 auto 18px;border-radius:50%;background:conic-gradient(#efebe3 0 50%,#111214 0);border:1px solid #efebe3;animation:yyr 6s linear infinite}@keyframes yyr{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){#load{transition:none}#load .bar i,#load .mark{animation:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.0/examples/jsm/"}}</script>
+</head><body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="load"><div class="in"><div class="mark" aria-hidden="true"></div><div class="t">Yin · Yang Gallery</div><div class="s" id="loadmsg">Building the gallery…</div><div class="bar"><i></i></div></div></div>
+<script type="module">
+{
+  const THREE = await import('three');
+  const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+  const { EffectComposer } = await import('three/addons/postprocessing/EffectComposer.js');
+  const { RenderPass } = await import('three/addons/postprocessing/RenderPass.js');
+  const { UnrealBloomPass } = await import('three/addons/postprocessing/UnrealBloomPass.js');
+  const { OutputPass } = await import('three/addons/postprocessing/OutputPass.js');
+  const { EXRLoader } = await import('three/addons/loaders/EXRLoader.js');
+  const canvas = document.getElementById('c');
+  Object.assign(window, { THREE, OrbitControls, EffectComposer, RenderPass, UnrealBloomPass, OutputPass, EXRLoader, canvas, width: innerWidth, height: innerHeight, YY_ASSETS: './assets/' });
+  try { await import('./scene.js'); } catch (e) { document.getElementById('loadmsg').textContent = 'Could not start the 3D view: ' + e.message; throw e; }
+  setTimeout(() => document.getElementById('load').classList.add('hide'), 300);
+}
+</script>
+</body></html>
