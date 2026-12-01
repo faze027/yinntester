@@ -876,7 +876,20 @@ galleryBench(-7.4, LV.L2, 0.6, 0.4, 2.4); galleryBench(-6.0, LV.L2, 5.6, -0.9, 2
     const c = new THREE.Vector3(o.x + ax, o.y + ay, o.z + (ax > 0 ? 0.12 : -0.1)); limb(o, c, 0.035, 0.018, CUR);
     for (let k = 0; k < 46; k++) { const a = rnd() * 6.283, rad = pr * Math.sqrt(rnd()), [wx, wz] = rotP(c.x + Math.cos(a) * rad, c.z + Math.sin(a) * rad);
       leafC(wx, c.y + rr(-0.04, 0.07), wz, rr(0.09, 0.15), rr(0.04, 0.07), rr(0.28, 0.33), rr(0.3, 0.45), rr(0.13, 0.21)); } } }
-{ const [x, z] = Wx(-5, -4); const d = new THREE.Mesh(new THREE.CylinderGeometry(1.2 * S, 1.2 * S, 0.45, 72), [M.marble, M.marble, M.marble]); d.position.set(x, LV.L2 + 0.225, z); add(d, CUR); add(sweep(x, z, 1.2 * S, 1.2 * S + 0.03, 0, 360, C(LV.L2 + 0.02), C(LV.L2 + 0.06), M.led, 72), CUR, false); }
+{ const [x, z] = Wx(-5, -4); const d = new THREE.Mesh(new THREE.CylinderGeometry(1.2 * S, 1.2 * S, 0.45, 72), [M.marble, M.marble, M.marble]); d.position.set(x, LV.L2 + 0.225, z); add(d, CUR);
+  { // white marble bust on the disc: model is Z-up, front +z; scaled so its footprint fills the disc
+    const parent = CUR, pr = 1.2 * S;
+    if (_gltf) _gltf.load(G('YY_ASSETS') + 'statues/bust_1.glb', (gl) => { let m = null; gl.scene.traverse(o => { if (o.isMesh && !m) m = o; }); if (!m) return;
+      m.geometry.computeVertexNormals();
+      m.material = new THREE.MeshPhysicalMaterial({ color: 0xf6f4f0, roughness: 0.5, clearcoat: 0.05, sheen: 0.25, sheenColor: new THREE.Color(0xffffff) });
+      m.castShadow = m.receiveShadow = true;
+      const inner = new THREE.Group(); inner.add(m); m.rotation.x = -Math.PI / 2;
+      const bb = new THREE.Box3().setFromObject(inner), c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
+      m.position.set(-c.x, -bb.min.y, -c.z);
+      const k = (pr * 0.94) / Math.hypot(sz.x / 2, sz.z / 2);   // half-diagonal of the footprint fits inside the disc
+      const g = new THREE.Group(); g.add(inner); inner.scale.setScalar(k);
+      const [fx, fz] = Wx(-3.4, 6.2);   // face the gallery entrance view
+      g.position.set(x, LV.L2 + 0.45, z); g.rotation.y = Math.atan2(fx - x, fz - z); parent.add(g); }, undefined, (e) => console.warn('bust', e)); } add(sweep(x, z, 1.2 * S, 1.2 * S + 0.03, 0, 360, C(LV.L2 + 0.02), C(LV.L2 + 0.06), M.led, 72), CUR, false); }
 cafe(0.9, LV.L2, 1.2); cafe(0.2, LV.L2, 4.4); cafe(1.2, LV.L2, -2.4);
 // deck: courtyard cafe + seating around atrium tree
 cafe(9.6, LV.L1, -3.4); cafe(8.6, LV.L1, 3.8); cafe(10.4, LV.L1, 0.4);
