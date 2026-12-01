@@ -691,7 +691,7 @@ const starU = { map: { value: null }, ready: { value: 0 }, t: projU.t, k: projU.
 (() => { const base = G('YY_ASSETS'); if (!base) return; new THREE.TextureLoader().load(base + 'art/starry_night.webp', (tx) => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; tx.wrapS = tx.wrapT = THREE.MirroredRepeatWrapping; starU.map.value = tx; starU.ready.value = 1; }); })();
 // mode 0: wall band  (u = angle * rep, v = height)   mode 1: floor ring (u = angle * rep, v = radius)   mode 2: floor disc rotating swirl
 function starMat(o) {
-  const u = Object.assign({}, starU, { mode: { value: o.mode || 0 }, rep: { value: o.rep || 1 }, drift: { value: o.drift || 0 }, crop: { value: new THREE.Vector4(...(o.crop || [0, 0, 1, 1])) }, yr: { value: new THREE.Vector2(...(o.yr || [0, 4])) }, gain: { value: o.gain ?? 1 }, phase: { value: o.phase || 0 } });
+  const u = Object.assign({}, starU, o.tex ? { map: o.tex.map, ready: o.tex.ready } : {}, { mode: { value: o.mode || 0 }, rep: { value: o.rep || 1 }, drift: { value: o.drift || 0 }, crop: { value: new THREE.Vector4(...(o.crop || [0, 0, 1, 1])) }, yr: { value: new THREE.Vector2(...(o.yr || [0, 4])) }, gain: { value: o.gain ?? 1 }, phase: { value: o.phase || 0 } });
   return new THREE.ShaderMaterial({ uniforms: u, side: o.side ?? THREE.DoubleSide, toneMapped: false,
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
     fragmentShader: `uniform sampler2D map; uniform float ready, t, k, mode, rep, drift, gain, phase; uniform vec4 crop; uniform vec2 yr; varying vec3 vW;
@@ -707,7 +707,7 @@ function starMat(o) {
     void main(){
       float ang = atan(vW.z, vW.x) / 6.28318 + 0.5, r = length(vW.xz);
       vec2 uv;
-      if (mode < 0.5) uv = vec2(ang * rep + t * drift + phase, clamp((vW.y - yr.x) / (yr.y - yr.x), 0.0, 1.0));
+      if (mode < 0.5 || mode > 2.5) uv = vec2(ang * rep + t * drift + phase, clamp((vW.y - yr.x) / (yr.y - yr.x), 0.0, 1.0));
       else if (mode < 1.5) uv = vec2(ang * rep + t * drift + phase, clamp((r - yr.x) / (yr.y - yr.x), 0.0, 1.0));
       else { float a = atan(vW.z, vW.x) + t * 0.035; vec2 p = vec2(cos(a), sin(a)) * r / yr.y; uv = p * 0.5 + 0.5; }
       // endless painting: the wall is cut into cells along its length; each cell shows a different, randomly placed window
@@ -717,6 +717,7 @@ function starMat(o) {
       float sA = BL * WIN + h(vec2(ci, 3.7)) * (1.0 - WIN - BL * WIN), sB = BL * WIN + h(vec2(ci + 1.0, 3.7)) * (1.0 - WIN - BL * WIN);
       float uA = sA + cf * WIN, uB = sB + (cf - 1.0) * WIN, bw = smoothstep(1.0 - BL, 1.0, cf);
       if (mode > 1.5) { uA = uv.x; uB = uv.x; bw = 0.0; }
+      if (mode > 2.5) { uA = uv.x; }
       vec2 st = vec2(mix(crop.x, crop.z, uA), mix(crop.y, crop.w, uv.y)), st2 = vec2(mix(crop.x, crop.z, uB), st.y);
       // the paint flows: a slow two-octave warp of the sample position
       vec2 q = st * vec2(9.0, 7.0);
@@ -724,7 +725,7 @@ function starMat(o) {
       st += warp; st2 += warp;
       // texture gradients from the continuous angle, so cell joins and the atan wrap don't pick a blurry mip (no seam lines)
       vec2 gx, gy;
-      if (mode < 1.5) { float ax = dFdx(ang), ay = dFdy(ang); ax -= floor(ax + 0.5); ay -= floor(ay + 0.5); float sc = rep * WIN * (crop.z - crop.x), vy = (crop.w - crop.y);
+      if (mode < 1.5 || mode > 2.5) { float ax = dFdx(ang), ay = dFdy(ang); ax -= floor(ax + 0.5); ay -= floor(ay + 0.5); float sc = rep * (mode > 2.5 ? 1.0 : WIN) * (crop.z - crop.x), vy = (crop.w - crop.y);
         gx = vec2(ax * sc, dFdx(uv.y) * vy); gy = vec2(ay * sc, dFdy(uv.y) * vy); }
       else { gx = dFdx(st); gy = dFdy(st); }
       vec3 c = vec3(0.05, 0.09, 0.22);
@@ -748,7 +749,10 @@ function starMat(o) {
   // so the animation glows through the podium glass for people outside
   const SKY = [0.28, 0.5, 1, 1], SKY_O = SKY;   // sky only: no cypress, no village spire
   // outward-facing projection set just behind the podium glass, filling each window from sill to head (skips the entrance bay)
-  { const outer = starMat({ rep: 70, drift: -0.003, crop: SKY_O, yr: [0.35, LV.DECK - 0.9], gain: 1.0, phase: 0.4 }), DA = 22.5, GW = 6.4;
+  const panoTex = { map: { value: null }, ready: { value: 0 } };
+  (() => { const base = G('YY_ASSETS'); if (!base) return; new THREE.TextureLoader().load(base + 'art/starry_panorama.webp', (tx) => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; tx.wrapS = THREE.RepeatWrapping; tx.wrapT = THREE.ClampToEdgeWrapping; panoTex.map.value = tx; panoTex.ready.value = 1; }); })();
+  { // one continuous village-and-sky panorama all the way round (roofs-to-stars band at natural proportions, ~13 loops so each spans about two windows), drifting slowly
+    const outer = starMat({ mode: 3, tex: panoTex, rep: 13, drift: -0.0015, crop: [0, 0.1, 1, 0.62], yr: [0.35, LV.DECK - 0.9], gain: 1.0 }), DA = 22.5, GW = 6.4;
     add(sweep(0, 0, PR - 0.5, PR - 0.44, DA + GW / 2, DA + 360 - GW / 2, C(0.35), C(LV.DECK - 0.9), [outer, M.blackMetal, M.blackMetal], 360), furnish, false, false); }
   // three entrances from the glass corridor: one in line with the main door, two more spaced round the room
   const ENTR = [OPEN, OPEN + 120, OPEN + 240], EW = 4.0 / RW / D2R / 2, LINTEL = 2.95;
@@ -1232,7 +1236,7 @@ function setMood(m) {
   skyDome.material = skyMat;   // drawn sky with clouds (no mountain panorama)
 }
 // ---------- light colour control (accent LEDs, ramp & stair 'runway', interior, lamps) ----------
-const LIGHTS = { accent: { c: '#ffc27a', k: 0.3 }, runway: { c: '#ffc27a', k: 0.3 }, interior: { c: '#ffd9ad', k: 1.0 }, lamps: { c: '#ffd9a0', k: 0.3 }, cycle: false };   // defaults: ceiling & interior 100%, accents, ramp and lamps 30%
+const LIGHTS = { accent: { c: '#ffc27a', k: 0.6 }, runway: { c: '#ffc27a', k: 0.6 }, interior: { c: '#ffd9ad', k: 2.0 }, lamps: { c: '#ffd9a0', k: 0.7 }, cycle: false };   // defaults (from the owner's chosen settings): accent 0.6, ramp 0.6, interior 2.0 (max), lamps 0.7
 const PRESETS = { Warm: ['#ffc27a', '#ffc27a', '#ffd9ad', '#ffd9a0'], White: ['#f4f6ff', '#f4f6ff', '#fff6ea', '#fff1dc'], Sakura: ['#ff8fb8', '#ff6fa8', '#ffd3e2', '#ffc0d6'], Ice: ['#7fc8ff', '#4da6ff', '#dcecff', '#bfe0ff'], Emerald: ['#4dffb0', '#2ee6a0', '#e6fff3', '#bfffe2'], Gold: ['#ffb02e', '#ff9a1f', '#ffe0a3', '#ffcf7a'] };
 function applyLights() { const o = MOODS[mode];
   const set = (m, key, base) => { m.emissive.set(LIGHTS[key].c); m.color.set(LIGHTS[key].c).lerp(new THREE.Color(0xffffff), 0.6); m.emissiveIntensity = base * LIGHTS[key].k; };
