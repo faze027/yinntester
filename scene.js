@@ -697,6 +697,13 @@ function starMat(o) {
     fragmentShader: `uniform sampler2D map; uniform float ready, t, k, mode, rep, drift, gain, phase; uniform vec4 crop; uniform vec2 yr; varying vec3 vW;
     float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
     float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+    vec2 spinUV(vec2 st, float ph){
+      const vec2 CELL = vec2(0.11, 0.14);
+      vec2 q = st / CELL, id = floor(q), f = fract(q) - 0.5, o = (vec2(h(id + 1.3), h(id + 7.1)) - 0.5) * 0.3;
+      float d = length(f - o), fall = smoothstep(0.5, 0.0, d), dir = h(id + 4.2) > 0.5 ? 1.0 : -1.0;
+      float a = (ph - 0.5) * 2.4 * fall * fall * dir, cs = cos(a), sn = sin(a);
+      vec2 v = f - o; f = o + vec2(cs * v.x - sn * v.y, sn * v.x + cs * v.y);
+      return (id + 0.5 + f) * CELL; }
     void main(){
       float ang = atan(vW.z, vW.x) / 6.28318 + 0.5, r = length(vW.xz);
       vec2 uv;
@@ -721,7 +728,12 @@ function starMat(o) {
         gx = vec2(ax * sc, dFdx(uv.y) * vy); gy = vec2(ay * sc, dFdy(uv.y) * vy); }
       else { gx = dFdx(st); gy = dFdy(st); }
       vec3 c = vec3(0.05, 0.09, 0.22);
-      if (ready > 0.5) { c = textureGrad(map, st, gx, gy).rgb; if (bw > 0.0) c = mix(c, textureGrad(map, st2, gx, gy).rgb, bw); }
+      // spinning swirls: a grid of small vortices, each turning about its own jittered centre (alternate directions);
+      // flow-map crossfade between two half-period phases so the paint turns continuously without smearing
+      float ph0 = fract(t * 0.07), ph1 = fract(t * 0.07 + 0.5), fw = abs(1.0 - 2.0 * ph0);
+      if (ready > 0.5) {
+        vec3 cA = textureGrad(map, spinUV(st, ph0), gx, gy).rgb, cB = textureGrad(map, spinUV(st, ph1), gx, gy).rgb; c = mix(cA, cB, fw);
+        if (bw > 0.0) { vec3 dA = textureGrad(map, spinUV(st2, ph0), gx, gy).rgb, dB = textureGrad(map, spinUV(st2, ph1), gx, gy).rgb; c = mix(c, mix(dA, dB, fw), bw); } }
       // stars and moon breathe: bright warm areas pulse gently
       float lum = dot(c, vec3(0.3, 0.6, 0.1)), warm = smoothstep(0.55, 0.85, lum) * smoothstep(-0.05, 0.15, c.r - c.b);
       c += c * warm * (0.25 + 0.25 * sin(t * 1.6 + h(floor(st * 60.0)) * 6.28));
@@ -734,9 +746,12 @@ function starMat(o) {
   // continuous outer wall: the swirling sky band, drifting slowly round the room
   // continuous outer wall: the swirling sky band, drifting slowly round the room; its outside face carries the painting too,
   // so the animation glows through the podium glass for people outside
+  const SKY = [0.28, 0.5, 1, 1], SKY_O = SKY;   // sky only: no cypress, no village spire
+  // outward-facing projection set just behind the podium glass, filling each window from sill to head (skips the entrance bay)
+  { const outer = starMat({ rep: 70, drift: -0.003, crop: SKY_O, yr: [0.35, LV.DECK - 0.9], gain: 1.0, phase: 0.4 }), DA = 22.5, GW = 6.4;
+    add(sweep(0, 0, PR - 0.5, PR - 0.44, DA + GW / 2, DA + 360 - GW / 2, C(0.35), C(LV.DECK - 0.9), [outer, M.blackMetal, M.blackMetal], 360), furnish, false, false); }
   // three entrances from the glass corridor: one in line with the main door, two more spaced round the room
   const ENTR = [OPEN, OPEN + 120, OPEN + 240], EW = 4.0 / RW / D2R / 2, LINTEL = 2.95;
-  const SKY = [0.28, 0.5, 1, 1];   // sky only: no cypress, no village spire
   { const inner = starMat({ rep: 36, drift: 0.004, crop: SKY, yr: [Y0, YT], gain: 1.05 }), outer = starMat({ rep: 40, drift: -0.003, crop: SKY, yr: [Y0, YT], gain: 1.0, phase: 0.4 }), mats = [outer, inner, M.blackMetal];
     for (let k = 0; k < ENTR.length; k++) { const a0 = ENTR[k] + EW, a1 = ENTR[(k + 1) % ENTR.length] + (k + 1 === ENTR.length ? 360 : 0) - EW;
       add(sweep(0, 0, RW, RW + 0.2, a0, a1, C(Y0), C(YT), mats, Math.ceil((a1 - a0) * 1.5)), furnish, false, false); }
@@ -1217,7 +1232,7 @@ function setMood(m) {
   skyDome.material = skyMat;   // drawn sky with clouds (no mountain panorama)
 }
 // ---------- light colour control (accent LEDs, ramp & stair 'runway', interior, lamps) ----------
-const LIGHTS = { accent: { c: '#ffc27a', k: 0.25 }, runway: { c: '#ffc27a', k: 0.25 }, interior: { c: '#ffd9ad', k: 0.5 }, lamps: { c: '#ffd9a0', k: 0.25 }, cycle: false };   // defaults: accents, ramp and lamps 25%, ceiling & interior 50%
+const LIGHTS = { accent: { c: '#ffc27a', k: 0.3 }, runway: { c: '#ffc27a', k: 0.3 }, interior: { c: '#ffd9ad', k: 1.0 }, lamps: { c: '#ffd9a0', k: 0.3 }, cycle: false };   // defaults: ceiling & interior 100%, accents, ramp and lamps 30%
 const PRESETS = { Warm: ['#ffc27a', '#ffc27a', '#ffd9ad', '#ffd9a0'], White: ['#f4f6ff', '#f4f6ff', '#fff6ea', '#fff1dc'], Sakura: ['#ff8fb8', '#ff6fa8', '#ffd3e2', '#ffc0d6'], Ice: ['#7fc8ff', '#4da6ff', '#dcecff', '#bfe0ff'], Emerald: ['#4dffb0', '#2ee6a0', '#e6fff3', '#bfffe2'], Gold: ['#ffb02e', '#ff9a1f', '#ffe0a3', '#ffcf7a'] };
 function applyLights() { const o = MOODS[mode];
   const set = (m, key, base) => { m.emissive.set(LIGHTS[key].c); m.color.set(LIGHTS[key].c).lerp(new THREE.Color(0xffffff), 0.6); m.emissiveIntensity = base * LIGHTS[key].k; };
