@@ -17,9 +17,9 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, width / height, 0.3, 2000);
-camera.position.set(73, 31, 9);   // opening view: over the plaza, facing the grand stair
+camera.position.set(39, 24, -37);   // opening view: three-quarter aerial, stair lower left, avenue and yin-yang garden beyond
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(8, 3, -3); controls.enableDamping = true; controls.maxPolarAngle = 1.54; controls.minDistance = 1.5; controls.maxDistance = 300;
+controls.target.set(-2, 4, 4); controls.enableDamping = true; controls.maxPolarAngle = 1.54; controls.minDistance = 1.5; controls.maxDistance = 300;
 
 // ---------- post (bloom) when available ----------
 let composer = null, bloom = null;
@@ -1319,7 +1319,7 @@ if (BASE) {
 // =============== UI & LOOP ===============
 const wp = (xo, y, zo) => [xo * S, y, zo * S];
 const views = {
-  'Exterior': [[73, 31, 9], [8, 3, -3]],
+  'Exterior': [[39, 24, -37], [-2, 4, 4]],
   'Avenue': [[118, 2.2, 0], [10, 9, 0]],
   'Immersive': [[17.5, 1.8, 8.0], [-6, 2.2, -12]],
   'Atrium': [[...wp(10.8, 0, 6.6)].map((v, i) => i === 1 ? LV.L1 + 1.7 : v), [...wp(-2, 0, -4)].map((v, i) => i === 1 ? LV.L1 + 2.6 : v)],
