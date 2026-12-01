@@ -964,8 +964,17 @@ const animFns = [];
   // pool outline: outer arc about the upper disc, inner arc about the travertine wall
   const pool = shapeOf([...arc(UC[0], UC[1], ro, 66.1, 293.9, 120), ...arc(LC[0], LC[1], ri, 221.8, 138.2, 60).slice(1)]);
   flat(pool, wy, M.water, pf);
-  add(sweep(UC[0], UC[1], ro, ro + 0.35, 66.1, 293.9, C(LV.L1), C(top), M.limeU, 140), pf);
-  add(sweep(LC[0], LC[1], ri - 0.35, ri, 138.2, 221.8, C(LV.L1), C(top), M.limeU, 70), pf);
+  { // one continuous stone coping that follows the whole pool outline (offset outward, mitred and clamped at the two points)
+    const P = pool.getPoints(1).slice(); if (P[0].distanceTo(P[P.length - 1]) < 1e-4) P.pop();
+    let A = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; A += a.x * b.y - b.x * a.y; } const sg = A > 0 ? 1 : -1;
+    const W = 0.38, O = [];
+    for (let i = 0; i < P.length; i++) { const a = P[(i - 1 + P.length) % P.length], b = P[i], c = P[(i + 1) % P.length];
+      const n1 = new THREE.Vector2(b.y - a.y, -(b.x - a.x)).normalize().multiplyScalar(sg), n2 = new THREE.Vector2(c.y - b.y, -(c.x - b.x)).normalize().multiplyScalar(sg);
+      const n = n1.clone().add(n2); const L = n.length(); if (L < 1e-6) n.copy(n1); else n.divideScalar(L);
+      const d = Math.min(W / Math.max(0.35, n.dot(n1)), W * 1.6); O.push(b.clone().addScaledVector(n, d)); }
+    const ring = new THREE.Shape(O); ring.holes.push(new THREE.Path(P.slice().reverse()));
+    const H = top - LV.L1 - 0.02, g = new THREE.ExtrudeGeometry(ring, { depth: H, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 4 });
+    g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, M.limeU); m.position.y = LV.L1; add(m, pf); }
   add(sweep(UC[0], UC[1], ro - 0.02, ro, 66.1, 293.9, C(wy - 0.06), C(wy - 0.02), M.led, 140), pf, false);
   // island with sunken fire lounge
   const IC = Wx(-8.3, 0), IR = 3.1;
@@ -998,7 +1007,11 @@ const animFns = [];
   const fl = new THREE.PointLight(0xff8a3a, 11, 15, 2); fl.position.set(IC[0], D + 1.1, IC[1]); pf.add(fl); fl.userData.base = 11;
   animFns.push((t) => { flames.forEach((f, i) => { const k = 0.8 + 0.3 * Math.sin(t * 9 + f.userData.b) + 0.15 * Math.sin(t * 23 + i), w = f.userData.s; f.scale.set(w, w * 2.1 * k, 1); f.position.y = D + 0.45 + w * 1.05 * k; }); fl.intensity = fl.userData.base * (0.85 + 0.2 * Math.sin(t * 13) + 0.1 * Math.sin(t * 31)) * (mode === 'day' ? 0.4 : 1); });
   // stepping stones: north door -> island, south walk -> island, west deck -> island
-  const stone = (x, z, r) => { const g = new THREE.CylinderGeometry(r, r * 1.05, 0.22, 10); const m = new THREE.Mesh(g, M.graniteT); m.position.set(x, LV.L1 + 0.16, z); m.scale.z = rr(0.75, 0.95); m.rotation.y = rr(0, 3); add(m, pf); };
+  const stoneM = std({ map: rep(T.concrete, 0.6), color: 0xd9d3c7, roughness: 0.85 });
+  const stone = (x, z, r) => {   // pale, irregular natural stepping stone, rounded edges, sitting just proud of the water
+    const pts = []; const n = 11, ph = rr(0, 6.283); for (let k = 0; k < n; k++) { const a = k / n * 6.283; const rk = r * (0.82 + 0.18 * Math.sin(a * 2 + ph) + rr(-0.06, 0.06)); pts.push(new THREE.Vector2(Math.cos(a) * rk, Math.sin(a) * rk * rr(0.78, 0.9))); }
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(new THREE.SplineCurve([...pts, pts[0]]).getPoints(40)), { depth: 0.12, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.04, bevelSegments: 3 });
+    g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, stoneM); m.position.set(x, wy - 0.06, z); m.rotation.y = rr(0, 6.283); add(m, pf); };
   const path = (from, to, n) => { for (let i = 1; i < n; i++) { const t = i / n; const nx = -(to[1] - from[1]), nz = to[0] - from[0], L = Math.hypot(nx, nz); const off = (i % 2 ? 0.28 : -0.28); stone(from[0] + (to[0] - from[0]) * t + nx / L * off, from[1] + (to[1] - from[1]) * t + nz / L * off, rr(0.34, 0.44)); } };
   path(Wx(-2.9, 5.2), [IC[0] + 2.2, IC[1] + 2.3], 9); path(Wx(-3.4, -5.6), [IC[0] + 2.2, IC[1] - 2.3], 9); path(Wx(-12.2, 0.9), [IC[0] - 2.9, IC[1] + 0.6], 4);
   // long timber bench against the outside of the travertine wall, with wall-washer uplights
