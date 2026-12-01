@@ -1153,7 +1153,8 @@ const AZ = 0;
       else blossomC(xx, 0.1, zz, rr(0.03, 0.05), rr(0.02, 0.04), rr(0.93, 0.97), 0.5, 0.86); } });
   // canal: mirror water (real reflections of trees, pavilion and sky) under a faint ripple sheen, stone coping, arcing jets
   const CL = L - 16, cxm = x0 + 8;
-  const copeM = std({ map: rep(T.granite, 40, 0.5), color: 0x3b3b3e, roughness: 0.35 });
+  const copeM = std({ map: rep(T.stairStone, 50, 0.4), color: 0xf1ece3, roughness: 0.55 });   // pale honed stone close to the paving
+  for (const ex of [cxm - CL / 2 - 0.15, cxm + CL / 2 + 0.15]) { const ce = rbox(0.3, 0.16, 2.9, 0.02, copeM); ce.position.set(ex, 0.08, AZ); ce.receiveShadow = ce.castShadow = true; land.add(ce); }   // end copings close the canal
   [AZ - 1.3, AZ + 1.3].forEach(z => { const c0 = rbox(CL, 0.16, 0.3, 0.02, copeM); c0.position.set(cxm, 0.08, z); c0.receiveShadow = c0.castShadow = true; land.add(c0);
     box(CL, 0.006, 0.02, M.brass, cxm, 0.163, z, land, false);
   });
