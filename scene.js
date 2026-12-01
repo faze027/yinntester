@@ -886,7 +886,18 @@ cafe(9.6, LV.L1, -3.4); cafe(8.6, LV.L1, 3.8); cafe(10.4, LV.L1, 0.4);
     const cush = arcShell(2.38, 2.92, 80, 0.1, M.boucle, 0.04); cush.position.set(tx, LV.L1 + 0.36, tz); cush.rotation.y = (90 - ac) * D2R; add(cush, CUR, false);
     for (const da of [-36, 36]) for (const rf of [2.45, 2.85]) { const [fx, fz] = polar(tx, tz, rf, ac + da); const f = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.04, 10), M.brass); f.position.set(fx, LV.L1 + 0.02, fz); CUR.add(f); } } }
 // deck-edge planters
-for (let a = 0; a < 360; a += 20) { if (Math.abs(((a + 180) % 360) - 180) < 22) continue; const [x, z] = polar(0, 0, PR - 1.3, a); box(1.8, 0.5, 1.0, M.podium, x, LV.DECK + 0.25, z, furnish).rotation.y = -a * D2R + Math.PI / 2; const s = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 2), M.hedge); s.position.set(x, LV.DECK + 0.75, z); s.scale.set(1.4, 0.7, 1.4); s.rotation.y = -a * D2R; add(s, furnish); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 12), M.lampGlow); const [lx, lz] = polar(0, 0, PR - 1.3, a + 10); l.position.set(lx, LV.DECK + 0.3, lz); add(l, furnish, false); }
+// deck-edge planters: dark stone trough holding a dense clipped-boxwood mound, with a scatter of small white flowers
+{ const trough = std({ map: rep(T.granite, 1), color: 0x3a3a3c, roughness: 0.45 }), soil = std({ color: 0x2a2018, roughness: 1 });
+  for (let a = 0; a < 360; a += 20) { if (Math.abs(((a + 180) % 360) - 180) < 22) continue; const [x, z] = polar(0, 0, PR - 1.3, a), ry = -a * D2R + Math.PI / 2;
+    const t = rbox(1.8, 0.5, 1.0, 0.04, trough); t.position.set(x, LV.DECK + 0.25, z); t.rotation.y = ry; add(t, furnish);
+    const sl = rbox(1.68, 0.03, 0.88, 0.01, soil); sl.position.set(x, LV.DECK + 0.49, z); sl.rotation.y = ry; add(sl, furnish, false);
+    const ca = Math.cos(ry), sa = Math.sin(ry);
+    for (let k = 0; k < 150; k++) {   // rounded mound: points inside a squashed ellipsoid over the trough
+      const u = rr(-1, 1), v = rr(-1, 1), w = rr(0, 1); if (u * u + v * v + w * w > 1) { k--; continue; }
+      const lx = u * 0.8, lz = v * 0.42, ly = 0.5 + w * 0.42 + (1 - u * u - v * v) * 0.08;
+      leafC(x + lx * ca + lz * sa, LV.DECK + ly, z - lx * sa + lz * ca, rr(0.07, 0.11), rr(0.05, 0.08), rr(0.26, 0.31), rr(0.38, 0.55), rr(0.2, 0.3)); }
+    for (let k = 0; k < 14; k++) { const u = rr(-0.75, 0.75), v = rr(-0.38, 0.38), lx = u, lz = v; blossomC(x + lx * ca + lz * sa, LV.DECK + 0.86 + rr(-0.06, 0.06), z - lx * sa + lz * ca, rr(0.04, 0.06), rr(0.03, 0.05), 0.12, 0.08, 0.95); }
+    const l = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 12), M.lampGlow); const [lx, lz] = polar(0, 0, PR - 1.3, a + 10); l.position.set(lx, LV.DECK + 0.3, lz); add(l, furnish, false); } }
 
 // ---- trees: Japanese cherry blossom (sakura) + cloud-pruned black pine (instanced foliage) ----
 M.barkDark = std({ map: rep(T.bark, 1, 1), color: 0x5a4a44, roughness: 1 });
@@ -1087,7 +1098,10 @@ const AZ = 0;
       const r0 = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.09, 24), ringM); r0.rotation.x = -Math.PI / 2; r0.position.set(xx + 0.8, 0.045, AZ + sg * 0.12); r0.userData.ph = rnd() * 6; land.add(r0); rings.push(r0); }
     animFns.push((t) => { jetTex.offset.x = -t * 1.6; rings.forEach(r => { const k = (t * 1.3 + r.userData.ph) % 1; r.scale.setScalar(1 + k * 2.2); r.material.opacity = 0.4 * (1 - k); }); }); } }
 { const g = new THREE.PlaneGeometry(6, 120); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, M.paver.clone()); m.material.map = rep(T.paver, 2, 40); m.position.set(0, 0.035, PL - 1 + 60); add(m, land, false, true); }
-[[16, 84], [96, 170], [190, 344]].forEach(([a0, a1]) => add(sweep(0, 0, PL + 1.3, PL + 2.4, a0, a1, C(0), C(0.85), M.hedge), land));
+[[16, 84], [96, 170], [190, 344]].forEach(([a0, a1]) => { add(sweep(0, 0, PL + 1.35, PL + 2.35, a0, a1, C(0), C(0.8), std({ color: 0x1e2e18, roughness: 1 })), land);
+  const n = Math.round((a1 - a0) * D2R * (PL + 1.85) * 55);
+  for (let k = 0; k < n; k++) { const ad = rr(a0, a1), side = rnd(), r = side < 0.34 ? PL + 1.3 + rr(-0.04, 0.04) : side < 0.68 ? PL + 2.4 + rr(-0.04, 0.04) : rr(PL + 1.35, PL + 2.35), y = side < 0.68 ? rr(0.05, 0.86) : 0.85 + rr(-0.03, 0.04);
+    const [x, z] = polar(0, 0, r, ad); leafC(x, y, z, rr(0.07, 0.11), rr(0.05, 0.08), rr(0.25, 0.31), rr(0.35, 0.52), rr(0.18, 0.27)); } });
 // yin-yang zen garden (west)
 { const cx = -64, cz = 0, R = 14;
   const yang = shapeOf([...arc(cx, cz, R, 90, 270, 90), ...arc(cx, cz - R / 2, R / 2, 270, 90).slice(1), ...arc(cx, cz + R / 2, R / 2, -90, 90).slice(1)]);
