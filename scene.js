@@ -17,9 +17,9 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, width / height, 0.3, 2000);
-camera.position.set(78, 42, 66);
+camera.position.set(73, 31, 9);   // opening view: over the plaza, facing the grand stair
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 8, 0); controls.enableDamping = true; controls.maxPolarAngle = 1.54; controls.minDistance = 1.5; controls.maxDistance = 300;
+controls.target.set(8, 3, -3); controls.enableDamping = true; controls.maxPolarAngle = 1.54; controls.minDistance = 1.5; controls.maxDistance = 300;
 
 // ---------- post (bloom) when available ----------
 let composer = null, bloom = null;
@@ -135,7 +135,7 @@ M.resin = std({ map: rep(T.resin, 6), roughness: 0.12, metalness: 0.0 });
 M.oak = std({ map: rep(T.oak, 0.25), roughness: 0.55 });
 M.oakRamp = std({ map: rep(T.oak, 1.5), roughness: 0.55 });
 M.plaster = std({ map: rep(T.plaster, 1), roughness: 0.92 });
-M.trav = std({ map: rep(T.trav, 1), roughness: 0.72 });
+M.trav = std({ map: rep(T.trav, 1), color: 0xfbf1e2, roughness: 0.72 });
 M.concrete = std({ map: rep(T.concrete, 1), roughness: 0.85 });
 M.lime = std({ map: rep(T.lime, 0.25), roughness: 0.7 });
 M.limeU = std({ map: rep(T.lime, 1), roughness: 0.7 });
@@ -1169,7 +1169,7 @@ scene.add(sun); scene.add(sun.target);
 const hemi = new THREE.HemisphereLight(0xdfe8f2, 0x6b6450, 0.5); scene.add(hemi);
 scene.fog = new THREE.Fog(0xdde5ea, 180, 980);
 
-let mode = 'dusk';
+let mode = 'day';
 const MOODS = {
   day: { photo: 'kiara_5_noon', yaw: 105, tint: [1, 1, 1], expo: 1.0, top: 0x2f74d0, mid: 0x9cc6ec, hz: 0xeef4f6, bot: 0xc9ccc4, cl: 0xffffff, cs: 0xaebccc, ca: 0.42, sunC: 0xfff3e2, sunI: 3.4, sunP: [42, 117, -84], hemi: 0.55, fog: 0xdfe9f0, exp: 1.0, envI: 0.9, inter: 0.25, led: 0.4, lamp: 0.2, proj: 0.9, bloom: 0.15 },
   dusk: { photo: 'kiara_8_sunset', yaw: 180, tint: [1, 1, 1], expo: 1.0, top: 0x2a3f8a, mid: 0xee8f78, hz: 0xffc47e, bot: 0x5a4048, cl: 0xffc58e, cs: 0x8f5c80, ca: 0.5, sunC: 0xffb36b, sunI: 2.6, sunP: [-110, 31, -98], hemi: 0.42, fog: 0xeab08e, exp: 1.08, envI: 0.75, inter: 0.8, led: 3.0, lamp: 3.0, proj: 1.25, bloom: 0.45 },
@@ -1194,7 +1194,7 @@ function applyLights() { const o = MOODS[mode];
   set(M.led, 'accent', o.led); set(M.rampLed, 'runway', o.led); set(M.stepLed, 'runway', o.led * 0.35);
   set(M.downlight, 'interior', Math.min(3, o.led * 0.7)); set(M.lampGlow, 'lamps', o.lamp);
   interiorLights.forEach(l => { if (!l.userData.keep) l.color.set(LIGHTS.interior.c); l.intensity = l.userData.base * o.inter * (l.userData.keep ? 1 : LIGHTS.interior.k); }); }
-setMood('dusk');
+setMood('day');
 
 // optional real assets (HDRI environment + normal maps) when served alongside the page
 const BASE = G('YY_ASSETS');
@@ -1205,7 +1205,7 @@ if (BASE) {
   const tl = new THREE.TextureLoader();
   const nrm = (file, mats, rpt, sc = 0.6) => tl.load(BASE + file, (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; mats.forEach(([m, r]) => { const n = t.clone(); n.repeat.set(r, r); n.needsUpdate = true; m.normalMap = n; m.normalScale.set(sc, sc); m.needsUpdate = true; }); });
   nrm('n_0021.webp', [[M.plaster, 1], [M.roof, 0.3], [M.corian, 1]], 1, 0.25);
-  nrm('n_0000.webp', [[M.trav, 1], [M.limeU, 1], [M.lime, 0.25]], 1, 0.5);
+  nrm('n_0000.webp', [[M.trav, 6], [M.limeU, 6], [M.lime, 1.5]], 1, 0.16);   // fine pores, not stretched craters
   nrm('n_0015.webp', [[M.granite, 4], [M.podium, 1], [M.concrete, 1]], 1, 0.12);
   nrm('n_0019.webp', [[M.oak, 0.5], [M.oakRamp, 3]], 1, 0.35);
   nrm('n_0021.webp', [[M.stairWood, 1]], 1, 0.15);
@@ -1217,7 +1217,7 @@ if (BASE) {
 // =============== UI & LOOP ===============
 const wp = (xo, y, zo) => [xo * S, y, zo * S];
 const views = {
-  'Exterior': [[78, 42, 66], [0, 8, 0]],
+  'Exterior': [[73, 31, 9], [8, 3, -3]],
   'Avenue': [[118, 2.2, 0], [10, 9, 0]],
   'Immersive': [[17.5, 1.8, 8.0], [-6, 2.2, -12]],
   'Atrium': [[...wp(10.8, 0, 6.6)].map((v, i) => i === 1 ? LV.L1 + 1.7 : v), [...wp(-2, 0, -4)].map((v, i) => i === 1 ? LV.L1 + 2.6 : v)],
@@ -1230,7 +1230,7 @@ for (const k of ['Atrium', 'Cafe lounge', 'Upper gallery', 'Ramp']) views[k] = v
 views['Arrival'] = [[36, 6.9, 0], [4, 6.4, 0]];
 views['Sakura avenue'] = [[70, 1.7, -3.5], [120, 3.2, 1]];
 views['Water garden'] = [[...rotP(-3.2, 9.6), 6.9].filter(() => true), [...rotP(-14.5, -1.5), 6.6]].map(([x, z, y]) => [x, y, z]);
-let tween = null, autoRot = true;
+let tween = null, autoRot = false;   // hold the opening angle
 function goView(name) { const [p, t] = views[name]; tween = { p0: camera.position.clone(), t0: controls.target.clone(), p1: new THREE.Vector3(...p), t1: new THREE.Vector3(...t), s: performance.now() }; autoRot = false; }
 controls.addEventListener('start', () => { autoRot = false; tween = null; });
 // ---------- UI: minimal — icon toolbar, view chips, lighting panel ----------
