@@ -879,17 +879,21 @@ galleryBench(-7.4, LV.L2, 0.6, 0.4, 2.4); galleryBench(-6.0, LV.L2, 5.6, -0.9, 2
 { const [x, z] = Wx(-5, -4); const d = new THREE.Mesh(new THREE.CylinderGeometry(1.2 * S, 1.2 * S, 0.45, 72), [M.marble, M.marble, M.marble]); d.position.set(x, LV.L2 + 0.225, z); add(d, CUR);
   { // white marble bust on the disc: model is Z-up, front +z; scaled so its footprint fills the disc
     const parent = CUR, pr = 1.2 * S;
-    if (_gltf) _gltf.load(G('YY_ASSETS') + 'statues/bust_1.glb', (gl) => { let m = null; gl.scene.traverse(o => { if (o.isMesh && !m) m = o; }); if (!m) return;
-      m.geometry.computeVertexNormals();
-      m.material = new THREE.MeshPhysicalMaterial({ color: 0xf6f4f0, roughness: 0.5, clearcoat: 0.05, sheen: 0.25, sheenColor: new THREE.Color(0xffffff) });
-      m.castShadow = m.receiveShadow = true;
-      const inner = new THREE.Group(); inner.add(m); m.rotation.x = -Math.PI / 2;
-      const bb = new THREE.Box3().setFromObject(inner), c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
-      m.position.set(-c.x, -bb.min.y, -c.z);
-      const k = (pr * 0.94) / Math.hypot(sz.x / 2, sz.z / 2);   // half-diagonal of the footprint fits inside the disc
-      const g = new THREE.Group(); g.add(inner); inner.scale.setScalar(k);
-      const [fx, fz] = Wx(-3.4, 6.2);   // face the gallery entrance view
-      g.position.set(x, LV.L2 + 0.45, z); g.rotation.y = Math.atan2(fx - x, fz - z); parent.add(g); }, undefined, (e) => console.warn('bust', e)); } add(sweep(x, z, 1.2 * S, 1.2 * S + 0.03, 0, 360, C(LV.L2 + 0.02), C(LV.L2 + 0.06), M.led, 72), CUR, false); }
+    if (_gltf) _gltf.load(G('YY_ASSETS') + 'statues/bust_1.glb', (gl) => { let src = null; gl.scene.traverse(o => { if (o.isMesh && !src) src = o; }); if (!src) return;
+      // bake everything into the geometry: Z-up -> Y-up, then centre on the base the bust stands on and put that base at y = 0
+      gl.scene.updateMatrixWorld(true); const geo = new THREE.BufferGeometry(), qp = src.geometry.attributes.position, fp = new Float32Array(qp.count * 3);
+      for (let i = 0; i < qp.count; i++) { fp[i * 3] = qp.getX(i); fp[i * 3 + 1] = qp.getY(i); fp[i * 3 + 2] = qp.getZ(i); }   // de-quantize to floats before transforming
+      geo.setAttribute('position', new THREE.BufferAttribute(fp, 3)); if (src.geometry.index) geo.setIndex(src.geometry.index); geo.applyMatrix4(src.matrixWorld); geo.rotateX(-Math.PI / 2); geo.computeBoundingBox();
+      const bb = geo.boundingBox, sz = bb.getSize(new THREE.Vector3()), pa = geo.attributes.position, v = new THREE.Vector3(), base = new THREE.Box3();
+      for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); if (v.y < bb.min.y + sz.y * 0.08) base.expandByPoint(v); }
+      const c = base.getCenter(new THREE.Vector3()); geo.translate(-c.x, -bb.min.y, -c.z); geo.computeBoundingBox(); geo.computeVertexNormals();
+      // scale so the whole footprint fits inside the disc, measured from the disc centre
+      let reach = 0; { const pp = geo.attributes.position; for (let i = 0; i < pp.count; i++) reach = Math.max(reach, Math.hypot(pp.getX(i), pp.getZ(i))); }   // widest point of the actual sculpture
+      const k = (pr * 0.94) / reach;
+      const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: 0xf6f4f0, roughness: 0.5, clearcoat: 0.05, sheen: 0.25, sheenColor: new THREE.Color(0xffffff) }));
+      m.castShadow = m.receiveShadow = true; m.scale.setScalar(k);
+      const [fx, fz] = polar(...Wx(5, 0), 7.3 * S, -76);   // face the top of the ramp, where visitors step onto this floor
+      m.position.set(x, LV.L2 + 0.45, z); m.rotation.y = Math.atan2(fx - x, fz - z); parent.add(m); window.__bust = { g: m, m, parent, disc: [x, z] }; }, undefined, (e) => console.warn('bust', e)); } add(sweep(x, z, 1.2 * S, 1.2 * S + 0.03, 0, 360, C(LV.L2 + 0.02), C(LV.L2 + 0.06), M.led, 72), CUR, false); }
 cafe(0.9, LV.L2, 1.2); cafe(0.2, LV.L2, 4.4); cafe(1.2, LV.L2, -2.4);
 // deck: courtyard cafe + seating around atrium tree
 cafe(9.6, LV.L1, -3.4); cafe(8.6, LV.L1, 3.8); cafe(10.4, LV.L1, 0.4);
