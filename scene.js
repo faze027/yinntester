@@ -1136,17 +1136,26 @@ M.lawn.onBeforeCompile = (sh) => {
   add(sweep(0, 0, PL, PL + 0.45, 0, 360, C(-0.03), C(0.1), M.limeU, 240), land, false); }
 const AZ = 0;
 { const L = 160, x0 = PL - 2 + L / 2; const g = new THREE.PlaneGeometry(L, 18); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, M.paver.clone()); m.material.map = rep(T.paver, L / 6, 3); m.position.set(x0, 0.035, AZ); add(m, land, false, true);
-  [AZ - 10.6, AZ + 10.6].forEach(z => { const s = new THREE.Mesh(new THREE.BoxGeometry(L, 0.06, 3.2), M.mulch); s.position.set(x0, 0.0, z); add(s, land, false, true); });
+  // tree beds: bark-chip mulch at true scale (texture per 1.2 m, not stretched over 160 m), granite edging, low ground cover
+  T.chips = pixTex(256, (u, v) => { let c = 0, best = 9; for (let k = 0; k < 3; k++) { const q = nz(u * 48 + k * 17, v * 48 + k * 31); if (q > 0.62) { c = k + 1; best = q; } }
+    const n = fbm(u * P, v * P, 4), tone = c === 1 ? [118, 82, 52] : c === 2 ? [92, 62, 40] : c === 3 ? [140, 100, 64] : [62, 44, 32]; const k2 = 0.8 + n * 0.4; return [tone[0] * k2, tone[1] * k2, tone[2] * k2]; });
+  const bedM = std({ map: rep(T.chips, L / 1.2, 3.2 / 1.2), roughness: 1 }), edgeM = std({ map: rep(T.granite, 30, 1), color: 0x77767a, roughness: 0.5 });
+  [AZ - 10.6, AZ + 10.6].forEach(z => { const bg = new THREE.PlaneGeometry(L, 3.2); bg.rotateX(-Math.PI / 2); const b0 = new THREE.Mesh(bg, bedM); b0.position.set(x0, 0.04, z); b0.receiveShadow = true; land.add(b0);
+    for (const ez of [z - 1.62, z + 1.62]) { const e = rbox(L, 0.1, 0.08, 0.01, edgeM); e.position.set(x0, 0.05, ez); e.receiveShadow = true; land.add(e); }
+    for (let k = 0; k < L * 9; k++) { const xx = x0 + rr(-L / 2, L / 2), zz = z + rr(-1.45, 1.45); if (rnd() < 0.82) leafC(xx, 0.07 + rr(0, 0.06), zz, rr(0.06, 0.1), rr(0.03, 0.05), rr(0.25, 0.32), rr(0.35, 0.55), rr(0.18, 0.28));
+      else blossomC(xx, 0.1, zz, rr(0.03, 0.05), rr(0.02, 0.04), rr(0.93, 0.97), 0.5, 0.86); } });
   // canal: mirror water (real reflections of trees, pavilion and sky) under a faint ripple sheen, stone coping, arcing jets
   const CL = L - 16, cxm = x0 + 8;
   const copeM = std({ map: rep(T.granite, 40, 0.5), color: 0x3b3b3e, roughness: 0.35 });
   [AZ - 1.3, AZ + 1.3].forEach(z => { const c0 = rbox(CL, 0.16, 0.3, 0.02, copeM); c0.position.set(cxm, 0.08, z); c0.receiveShadow = c0.castShadow = true; land.add(c0);
     box(CL, 0.006, 0.02, M.brass, cxm, 0.163, z, land, false);
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(CL, 0.05), new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-    glow.rotation.x = -Math.PI / 2; glow.position.set(cxm, 0.052, z + (z < AZ ? 0.1 : -0.1)); land.add(glow); });
-  if (G('Reflector')) { const mir = new Reflector(new THREE.PlaneGeometry(CL, 2.38), { textureWidth: 1024, textureHeight: 256, color: 0x5f8088, clipBias: 0.003 }); mir.rotation.x = -Math.PI / 2; mir.position.set(cxm, 0.045, AZ); land.add(mir); }
+  });
+  if (G('Water')) { const wn = M.water.normalMap.clone(); wn.wrapS = wn.wrapT = THREE.RepeatWrapping; wn.repeat.set(1, 1); wn.needsUpdate = true;
+    const canal = new Water(new THREE.PlaneGeometry(CL, 2.38), { textureWidth: 1024, textureHeight: 512, waterNormals: wn, sunDirection: new THREE.Vector3(0.5, 0.7, 0.3).normalize(), sunColor: 0xfff2dc, waterColor: 0x0d2a2f, distortionScale: 0.9, fog: true });
+    canal.material.uniforms.size.value = 3.5; canal.rotation.x = -Math.PI / 2; canal.position.set(cxm, 0.045, AZ); land.add(canal);
+    animFns.push((t) => { canal.material.uniforms.time.value = t * 0.45; canal.material.uniforms.sunDirection.value.copy(sun.position).normalize(); canal.material.uniforms.sunColor.value.copy(sun.color).multiplyScalar(Math.min(1, sun.intensity / 3)); }); }
   { const sheen = new THREE.Mesh(new THREE.PlaneGeometry(CL, 2.38), new THREE.MeshPhysicalMaterial({ color: 0x0a1418, transparent: true, opacity: 0.28, roughness: 0.08, clearcoat: 1, normalMap: M.water.normalMap, normalScale: new THREE.Vector2(0.5, 0.5), depthWrite: false }));
-    sheen.rotation.x = -Math.PI / 2; sheen.position.set(cxm, 0.05, AZ); land.add(sheen); }
+    sheen.rotation.x = -Math.PI / 2; sheen.position.set(cxm, 0.05, AZ); if (!G('Water')) land.add(sheen); }
   { // floating lily-pad clusters with a few white blooms along the canal
     const padM = std({ color: 0x3d6a2e, roughness: 0.6, side: THREE.DoubleSide }), bloomM = std({ color: 0xfbf3f0, emissive: 0xffe6ee, emissiveIntensity: 0.15, roughness: 0.6 });
     for (let xx = cxm - CL / 2 + 10; xx <= cxm + CL / 2 - 10; xx += rr(11, 17)) { const zc = AZ + rr(-0.7, 0.7);
@@ -1163,7 +1172,7 @@ const AZ = 0;
     const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, uniforms: { t: projU.t, az: { value: AZ } },
       vertexShader: `attribute vec4 seed; uniform float t, az; varying float vA;
         void main(){ float xx = seed.x, sg = seed.y, ph = seed.z, rn = seed.w; vec3 p;
-          if (ph >= 0.0) { float s = fract(ph + t * 0.55);                       // position along the arc, 0 = nozzle, 1 = landing
+          if (ph >= 0.0) { float s = fract(ph + t * 0.95);                       // position along the arc, 0 = nozzle, 1 = landing
             vec3 a = vec3(xx, 0.16, az + sg * 1.17), b = vec3(xx + 0.8, 0.06, az + sg * 0.12);
             float hj = 0.9 + 0.3 * fract(sin(xx * 12.9 + sg) * 43758.5); p = mix(a, b, s); p.y = mix(a.y, b.y, s) + 4.0 * hj * s * (1.0 - s);
             p += (vec3(fract(rn * 13.7), fract(rn * 7.3), fract(rn * 3.1)) - 0.5) * (0.008 + 0.06 * s * s);
@@ -1420,9 +1429,10 @@ try {
 function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); if (composer) composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 window.addEventListener('resize', resize);
 const clock = new THREE.Clock();
+const REDUCED_MOTION = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 function animate() {
   requestAnimationFrame(animate);
-  projU.t.value = clock.getElapsedTime(); skyU.t.value = projU.t.value; for (const f of animFns) f(projU.t.value);
+  projU.t.value = clock.getElapsedTime() * (REDUCED_MOTION ? 0.33 : 1); skyU.t.value = projU.t.value; for (const f of animFns) f(projU.t.value);
   if (LIGHTS.cycle) { const t = projU.t.value; const c = new THREE.Color(); c.setHSL((t * 0.05) % 1, 0.9, 0.6); LIGHTS.accent.c = '#' + c.getHexString(); c.setHSL((t * 0.05 + 0.33) % 1, 0.9, 0.6); LIGHTS.runway.c = '#' + c.getHexString(); applyLights(); if (window.__yyLightsSync) window.__yyLightsSync(); }
   if (tween) { const k = Math.min(1, (performance.now() - tween.s) / 1600), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; camera.position.lerpVectors(tween.p0, tween.p1, e); controls.target.lerpVectors(tween.t0, tween.t1, e); if (k >= 1) tween = null; }
   else if (autoRot) { const p = camera.position.clone().sub(controls.target); p.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.0009); camera.position.copy(controls.target).add(p); }
