@@ -859,7 +859,22 @@ function galleryBench(xo, y, zo, rot, L = 2.2) { const [x, z] = Wx(xo, zo); cons
 statueO(-9.4, LV.L2, 1.6, 'Hermes', 1.9, 0.45, 'marble', -6, 0.5); statueO(-4.3, LV.L2, 4.4, 'Athena', 1.85, 0.45, 'marble', -6, 0.5); statueO(-7.0, LV.L2, 2.2, 'Plato', 0.72, 1.15, 'marble', -4, -1); statueO(-11.0, LV.L2, -2.8, 'Nymph', 1.2, 0.7, 'marble', -6, 0.5);
 galleryBench(-7.4, LV.L2, 0.6, 0.4, 2.4); galleryBench(-6.0, LV.L2, 5.6, -0.9, 2.2); galleryBench(-12.2, LV.L2, 0.4, 1.57, 2.2);
 // open terrace (upper yin half): sculpture ring + cafe + planters
-{ const [x, z] = Wx(-0.8, -1.8); const r = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.2, 40, 120), M.bronze); r.position.set(x, LV.L2 + 1.9, z); r.rotation.y = 0.6; add(r, CUR); box(0.6, 0.12, 0.6, M.blackMetal, x, LV.L2 + 0.06, z); }
+{ // bonsai specimen on a black granite plinth (replaces the bronze ring); dark, low, keeps the top-view yin-yang clean
+  const [x, z] = Wx(-0.8, -1.8), y0 = LV.L2;
+  const blackGranite = std({ map: rep(T.granite, 1), color: 0x2b2b2d, roughness: 0.28 });
+  put(rbox(1.3, 0.45, 1.3, 0.02, blackGranite), CUR, x, y0 + 0.225, z);
+  put(rbox(1.0, 0.16, 0.72, 0.03, std({ color: 0x3a281f, roughness: 0.22, metalness: 0.05 })), CUR, x, y0 + 0.53, z, 0.4);
+  put(rbox(0.94, 0.02, 0.66, 0.008, std({ color: 0x3e5a2c, roughness: 1 })), CUR, x, y0 + 0.61, z, 0.4);
+  const top = y0 + 0.62, V3 = (dx, dy, dz) => new THREE.Vector3(x + dx, top + dy, z + dz);
+  const barkB = std({ color: 0x4a3a30, roughness: 1 }), upY = new THREE.Vector3(0, 1, 0);
+  const limb = (p0, p1, r0, r1, parent) => { const d = new THREE.Vector3().subVectors(p1, p0), L = d.length(); const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, L, 8), barkB); m.position.copy(p0).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(upY, d.normalize()); m.castShadow = true; parent.add(m); return m; };
+  const pts = [V3(0, 0, 0), V3(0.16, 0.32, 0.05), V3(-0.14, 0.62, 0.08), V3(0.08, 0.9, -0.04), V3(-0.05, 1.08, 0.02)];
+  for (let k = 0; k < pts.length - 1; k++) limb(pts[k], pts[k + 1], 0.1 - k * 0.018, 0.085 - k * 0.018, CUR);
+  const pads = [[pts[1], 0.62, -0.05, 0.42], [pts[2], -0.55, 0.12, 0.38], [pts[3], 0.45, 0.1, 0.32], [pts[2], 0.1, 0.25, 0.3], [pts[4], 0.0, 0.18, 0.3]];
+  for (const [o, ax, ay, pr] of pads) {
+    const c = new THREE.Vector3(o.x + ax, o.y + ay, o.z + (ax > 0 ? 0.12 : -0.1)); limb(o, c, 0.035, 0.018, CUR);
+    for (let k = 0; k < 46; k++) { const a = rnd() * 6.283, rad = pr * Math.sqrt(rnd()), [wx, wz] = rotP(c.x + Math.cos(a) * rad, c.z + Math.sin(a) * rad);
+      leafC(wx, c.y + rr(-0.04, 0.07), wz, rr(0.09, 0.15), rr(0.04, 0.07), rr(0.28, 0.33), rr(0.3, 0.45), rr(0.13, 0.21)); } } }
 { const [x, z] = Wx(-5, -4); const d = new THREE.Mesh(new THREE.CylinderGeometry(1.2 * S, 1.2 * S, 0.45, 72), [M.marble, M.marble, M.marble]); d.position.set(x, LV.L2 + 0.225, z); add(d, CUR); add(sweep(x, z, 1.2 * S, 1.2 * S + 0.03, 0, 360, C(LV.L2 + 0.02), C(LV.L2 + 0.06), M.led, 72), CUR, false); }
 cafe(0.9, LV.L2, 1.2); cafe(0.2, LV.L2, 4.4); cafe(1.2, LV.L2, -2.4);
 // deck: courtyard cafe + seating around atrium tree
