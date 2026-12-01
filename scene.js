@@ -321,7 +321,14 @@ const PR = 24;  // podium radius (m)
   for (let r of [11, 16]) add(sweep(0, 0, r, r + 0.08, 0, 360, C(LV.DECK - 0.47), C(LV.DECK - 0.45), M.led, 200), furnish, false);
 }
 // grand stair from the avenue up onto the deck (east) — one continuous white stone: treads, risers, landing and both side walls
-M.stairWood = std({ map: rep(T.plaster, 1, 1), color: 0xf6f4f0, roughness: 0.4 });
+// honed pale limestone for the grand stair: warm base, soft veining, fine pores, slab joints (1 texture = 2 m via woodUV)
+T.stairStone = pixTex(512, (u, v) => { const n = fbm(u * P, v * P, 6), w = fbm(u * 4 + 9, v * 4, 5);
+  const vein = Math.pow(1 - Math.abs(Math.sin((u * 2.2 + v * 0.8 + w * 1.6) * 6.283)), 18) * 34;
+  const pore = nz(u * 64, v * 64) > 0.9 ? -14 * (nz(u * 64, v * 64) - 0.9) / 0.1 : 0;
+  const joint = (Math.abs(((u * 2) % 1)) < 0.004 || Math.abs(((v * 2 + Math.floor(u * 2) * 0.5) % 1)) < 0.004) ? -38 : 0;
+  const c = 226 + n * 20 - vein + pore + joint; return [c + 4, c, c - 9]; });
+M.stairWood = std({ map: rep(T.stairStone, 1, 1), color: 0xffffff, roughness: 0.55 });
+M.nosing = std({ map: rep(T.granite, 6, 0.2), color: 0x3a3a3c, roughness: 0.4 });
 function woodUV(g) {   // world-scale planar UVs per face so planks run along the stair and keep a constant size (1 texture = 2 m)
   g.computeVertexNormals(); const pos = g.attributes.position, nor = g.attributes.normal, uv = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), ax = Math.abs(nor.getX(i)), ay = Math.abs(nor.getY(i)), az = Math.abs(nor.getZ(i));
@@ -331,7 +338,7 @@ function woodBox(w, h, d, x, y, z) { const g = new THREE.BoxGeometry(w, h, d); g
 { const N = 28, rise = LV.DECK / N, tread = 0.42, W = 14, x0 = PR - 0.2;   // top tread overhangs the deck edge and its trim band
   // top step becomes a landing that runs back over the deck's curved edge and sits 1 cm proud of it (no flicker, no dark sliver)
   { const back = 2.4, top = LV.DECK + 0.012, w = tread + 0.02 + back; woodBox(w, top, W, x0 + tread / 2 + 0.01 - back / 2, top / 2, 0); }
-  for (let i = 0; i < N; i++) { const top = (N - i) * rise; const x = x0 + i * tread; if (i > 0) woodBox(tread + 0.02, top, W, x + tread / 2, top / 2, 0); if (i % 1 === 0) box(0.02, 0.02, W, M.rampLed, x + tread + 0.005, top - 0.03, 0, furnish, false); }
+  for (let i = 0; i < N; i++) { const top = (N - i) * rise; const x = x0 + i * tread; if (i > 0) woodBox(tread + 0.02, top, W, x + tread / 2, top / 2, 0); box(0.05, 0.012, W - 0.1, M.nosing, x + tread - 0.02, top + 0.006, 0, furnish, false); if (i % 1 === 0) box(0.02, 0.02, W, M.rampLed, x + tread + 0.005, top - 0.03, 0, furnish, false); }
   const run = N * tread; const cheek = (z) => { const sh = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(run + 0.6, 0), new THREE.Vector2(0.6, LV.DECK + 1.1), new THREE.Vector2(-1.2, LV.DECK + 1.1), new THREE.Vector2(-1.2, 0)]); const g = new THREE.ExtrudeGeometry(sh, { depth: 0.5, bevelEnabled: false }); g.translate(x0, 0, z - 0.25); woodUV(g); const m = new THREE.Mesh(g, M.stairWood); add(m, furnish); };
   cheek(-W / 2 - 0.25); cheek(W / 2 + 0.25);
   woodBox(3, LV.DECK - 0.03, W, PR - 1.8, (LV.DECK - 0.03) / 2, 0); }
@@ -1132,20 +1139,50 @@ const AZ = 0;
   [AZ - 10.6, AZ + 10.6].forEach(z => { const s = new THREE.Mesh(new THREE.BoxGeometry(L, 0.06, 3.2), M.mulch); s.position.set(x0, 0.0, z); add(s, land, false, true); });
   // canal: mirror water (real reflections of trees, pavilion and sky) under a faint ripple sheen, stone coping, arcing jets
   const CL = L - 16, cxm = x0 + 8;
-  [AZ - 1.3, AZ + 1.3].forEach(z => box(CL, 0.16, 0.22, M.limeU, cxm, 0.08, z, land));
-  if (G('Reflector')) { const mir = new Reflector(new THREE.PlaneGeometry(CL, 2.38), { textureWidth: 1024, textureHeight: 256, color: 0x7d8a90, clipBias: 0.003 }); mir.rotation.x = -Math.PI / 2; mir.position.set(cxm, 0.03, AZ); land.add(mir); }
+  const copeM = std({ map: rep(T.granite, 40, 0.5), color: 0x3b3b3e, roughness: 0.35 });
+  [AZ - 1.3, AZ + 1.3].forEach(z => { const c0 = rbox(CL, 0.16, 0.3, 0.02, copeM); c0.position.set(cxm, 0.08, z); c0.receiveShadow = c0.castShadow = true; land.add(c0);
+    box(CL, 0.006, 0.02, M.brass, cxm, 0.163, z, land, false);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(CL, 0.05), new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    glow.rotation.x = -Math.PI / 2; glow.position.set(cxm, 0.052, z + (z < AZ ? 0.1 : -0.1)); land.add(glow); });
+  if (G('Reflector')) { const mir = new Reflector(new THREE.PlaneGeometry(CL, 2.38), { textureWidth: 1024, textureHeight: 256, color: 0x5f8088, clipBias: 0.003 }); mir.rotation.x = -Math.PI / 2; mir.position.set(cxm, 0.045, AZ); land.add(mir); }
   { const sheen = new THREE.Mesh(new THREE.PlaneGeometry(CL, 2.38), new THREE.MeshPhysicalMaterial({ color: 0x0a1418, transparent: true, opacity: 0.28, roughness: 0.08, clearcoat: 1, normalMap: M.water.normalMap, normalScale: new THREE.Vector2(0.5, 0.5), depthWrite: false }));
-    sheen.rotation.x = -Math.PI / 2; sheen.position.set(cxm, 0.036, AZ); land.add(sheen); }
-  { const jetTex = ctex(256, 16, (g, W, H) => { for (let x = 0; x < W; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x, 0, 16, H); } });
-    jetTex.wrapS = THREE.RepeatWrapping; jetTex.repeat.set(3, 1);
-    const jetM = new THREE.MeshBasicMaterial({ map: jetTex, color: 0xe8f4ff, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-    const ringM = new THREE.MeshBasicMaterial({ color: 0xdfefff, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending });
-    const rings = [];
-    for (let xx = cxm - CL / 2 + 6; xx <= cxm + CL / 2 - 6; xx += 9) for (const sg of [-1, 1]) {
-      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(xx, 0.15, AZ + sg * 1.2), new THREE.Vector3(xx + 0.4, 1.25, AZ + sg * 0.55), new THREE.Vector3(xx + 0.8, 0.04, AZ + sg * 0.12));
-      land.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.012, 6), jetM));
-      const r0 = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.09, 24), ringM); r0.rotation.x = -Math.PI / 2; r0.position.set(xx + 0.8, 0.045, AZ + sg * 0.12); r0.userData.ph = rnd() * 6; land.add(r0); rings.push(r0); }
-    animFns.push((t) => { jetTex.offset.x = -t * 1.6; rings.forEach(r => { const k = (t * 1.3 + r.userData.ph) % 1; r.scale.setScalar(1 + k * 2.2); r.material.opacity = 0.4 * (1 - k); }); }); } }
+    sheen.rotation.x = -Math.PI / 2; sheen.position.set(cxm, 0.05, AZ); land.add(sheen); }
+  { // floating lily-pad clusters with a few white blooms along the canal
+    const padM = std({ color: 0x3d6a2e, roughness: 0.6, side: THREE.DoubleSide }), bloomM = std({ color: 0xfbf3f0, emissive: 0xffe6ee, emissiveIntensity: 0.15, roughness: 0.6 });
+    for (let xx = cxm - CL / 2 + 10; xx <= cxm + CL / 2 - 10; xx += rr(11, 17)) { const zc = AZ + rr(-0.7, 0.7);
+      for (let k = 0; k < 5; k++) { const r0 = rr(0.14, 0.26), pad = new THREE.Mesh(new THREE.CircleGeometry(r0, 20, 0.35, 5.9), padM); pad.rotation.set(-Math.PI / 2, 0, rr(0, 6.283)); pad.position.set(xx + rr(-0.6, 0.6), 0.056, Math.max(AZ - 1.0, Math.min(AZ + 1.0, zc + rr(-0.35, 0.35)))); land.add(pad); }
+      if (rnd() < 0.7) { const bl = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 6, 0, 6.283, 0, 1.3), bloomM); bl.position.set(xx, 0.065, zc); land.add(bl); } } }
+  { // fountain jets as streams of droplets: each particle rides its jet's parabola (with a little spread), then a short splash at landing
+    const jets = [];
+    for (let xx = cxm - CL / 2 + 6; xx <= cxm + CL / 2 - 6; xx += 9) for (const sg of [-1, 1]) jets.push([xx, sg]);
+    const PER = 260, SPL = 24, N = jets.length * (PER + SPL), pos = new Float32Array(N * 3), seed = new Float32Array(N * 4);
+    let k = 0;
+    for (let j = 0; j < jets.length; j++) { const [xx, sg] = jets[j];
+      for (let q = 0; q < PER + SPL; q++, k++) { seed[k * 4] = xx; seed[k * 4 + 1] = sg; seed[k * 4 + 2] = q < PER ? q / PER : -(q - PER + 1) / SPL; seed[k * 4 + 3] = rnd(); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('seed', new THREE.BufferAttribute(seed, 4));
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, uniforms: { t: projU.t, az: { value: AZ } },
+      vertexShader: `attribute vec4 seed; uniform float t, az; varying float vA;
+        void main(){ float xx = seed.x, sg = seed.y, ph = seed.z, rn = seed.w; vec3 p;
+          if (ph >= 0.0) { float s = fract(ph + t * 0.55);                       // position along the arc, 0 = nozzle, 1 = landing
+            vec3 a = vec3(xx, 0.16, az + sg * 1.17), b = vec3(xx + 0.8, 0.06, az + sg * 0.12);
+            float hj = 0.9 + 0.3 * fract(sin(xx * 12.9 + sg) * 43758.5); p = mix(a, b, s); p.y = mix(a.y, b.y, s) + 4.0 * hj * s * (1.0 - s);
+            p += (vec3(fract(rn * 13.7), fract(rn * 7.3), fract(rn * 3.1)) - 0.5) * (0.008 + 0.06 * s * s);
+            vA = 0.28 + 0.22 * (1.0 - s);
+            gl_PointSize = (1.3 + 0.9 * (1.0 - s)); }
+          else { float s = fract(-ph + t * 1.3 + rn), ang = rn * 6.283;          // splash droplets hopping up from the landing point
+            p = vec3(xx + 0.8 + cos(ang) * 0.18 * s, 0.06 + 0.22 * s * (1.0 - s) * 4.0 * (0.4 + rn * 0.6), az + sg * 0.12 + sin(ang) * 0.18 * s);
+            vA = 0.6 * (1.0 - s); gl_PointSize = 1.8; }
+          vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_PointSize *= clamp(14.0 / -mv.z, 0.6, 6.0); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.15, length(d)); gl_FragColor = vec4(vec3(0.86, 0.94, 1.0), a * vA); }` });
+    const pts = new THREE.Points(g, mat); pts.frustumCulled = false; land.add(pts);
+    const coreM = new THREE.MeshPhysicalMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.22, roughness: 0.05, depthWrite: false });
+    for (const [xx, sg] of jets) { const hj = 0.9 + 0.3 * ((Math.sin(xx * 12.9 + sg) * 43758.5) % 1 + 1) % 1, a = new THREE.Vector3(xx, 0.16, AZ + sg * 1.17), b = new THREE.Vector3(xx + 0.8, 0.06, AZ + sg * 0.12);
+      const pts3 = []; for (let q = 0; q <= 24; q++) { const t0 = q / 24; const v = a.clone().lerp(b, t0); v.y += 4 * hj * t0 * (1 - t0); pts3.push(v); }
+      land.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts3), 40, 0.007, 6), coreM)); }
+    // a soft ring of ripples where each jet lands
+    const ringM = new THREE.MeshBasicMaterial({ color: 0xdfefff, transparent: true, opacity: 0.25, depthWrite: false }), rings = [];
+    for (const [xx, sg] of jets) { const r0 = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.075, 32), ringM.clone()); r0.rotation.x = -Math.PI / 2; r0.position.set(xx + 0.8, 0.057, AZ + sg * 0.12); r0.userData.ph = rnd(); land.add(r0); rings.push(r0); }
+    animFns.push((t) => rings.forEach(r => { const k2 = (t * 0.9 + r.userData.ph) % 1; r.scale.setScalar(1 + k2 * 3.5); r.material.opacity = 0.25 * (1 - k2); })); } }
 { const g = new THREE.PlaneGeometry(6, 120); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, M.paver.clone()); m.material.map = rep(T.paver, 2, 40); m.position.set(0, 0.035, PL - 1 + 60); add(m, land, false, true); }
 [[16, 84], [96, 170], [190, 344]].forEach(([a0, a1]) => { add(sweep(0, 0, PL + 1.35, PL + 2.35, a0, a1, C(0), C(0.8), std({ color: 0x1e2e18, roughness: 1 })), land);
   const n = Math.round((a1 - a0) * D2R * (PL + 1.85) * 55);
@@ -1257,7 +1294,7 @@ if (BASE) {
   nrm('n_0000.webp', [[M.trav, 6], [M.limeU, 6], [M.lime, 1.5]], 1, 0.16);   // fine pores, not stretched craters
   nrm('n_0015.webp', [[M.granite, 4], [M.podium, 1], [M.concrete, 1]], 1, 0.12);
   nrm('n_0019.webp', [[M.oak, 0.5], [M.oakRamp, 3]], 1, 0.35);
-  nrm('n_0021.webp', [[M.stairWood, 1]], 1, 0.15);
+  nrm('n_0000.webp', [[M.stairWood, 2]], 1, 0.22);
   nrm('n_0025.webp', [[M.paver, 0.25]], 1, 0.4);
   nrm('n_0001.webp', [[M.bark, 1]], 1, 1.0);
   nrm('n_0020.webp', [[M.gravW, 0.5], [M.gravB, 0.5]], 1, 0.8);
