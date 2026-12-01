@@ -631,7 +631,7 @@ function barStool(parent, x, y, z, ry) {
   add(sweep(cx, cz, 9.7, 12.2, 186, 226, C(LV.L1), C(LV.L1 + 0.45), [M.oak, M.oak, M.oak], 50), pf);
   add(sweep(cx, cz, 9.2, 9.7, 189, 223, C(LV.L1), C(LV.L1 + 0.22), [M.oak, M.oak, M.oak], 40), pf);
   add(sweep(cx, cz, 9.68, 9.72, 186, 226, C(LV.L1 + 0.25), C(LV.L1 + 0.28), M.led, 50), pf, false);
-  { const [mx, mz] = polar(cx, cz, 10.6, 206); const lec = new THREE.Group(); lec.position.set(mx, LV.L1 + 0.45, mz); lec.rotation.y = faceIn(206 * D2R); pf.add(lec);
+  { const [mx, mz] = polar(cx, cz, 10.6, 214); const lec = new THREE.Group(); lec.position.set(mx, LV.L1 + 0.45, mz); lec.rotation.y = faceIn(214 * D2R); pf.add(lec);
     put(rbox(0.62, 0.04, 0.48, 0.012, M.walnutDark), lec, 0, 0.02, 0);                                   // base plate
     put(rbox(0.5, 0.98, 0.34, 0.03, M.walnut), lec, 0, 0.53, 0.02);                                      // body
     put(rbox(0.505, 0.03, 0.345, 0.006, M.brass), lec, 0, 0.82, 0.02);                                  // brass band
@@ -640,7 +640,8 @@ function barStool(parent, x, y, z, ry) {
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.42, 8), M.blackMetal); neck.position.set(0.16, 1.27, -0.06); neck.rotation.x = 0.55; lec.add(neck);
     const head = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.07, 12), M.blackMetal); head.position.set(0.16, 1.45, -0.17); head.rotation.x = 1.1; lec.add(head);
     lec.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); }
-  const [px, pz] = polar(cx, cz, 11.4, 196); grandPiano(pf, px, LV.L1 + 0.45, pz, -196 * D2R + Math.PI * 0.62); }
+  // piano runs along the stage (not into the wall behind it), lid opening toward the audience
+  { const pa = 199, [px, pz] = polar(cx, cz, 10.7, pa); grandPiano(pf, px, LV.L1 + 0.45, pz, -pa * D2R + Math.PI); } }
 // lounge clusters: low oak table + sofas
 let _lc = 0;
 function lounge(xo, zo, rot) { const [x, z] = Wx(xo, zo); const g = new THREE.Group(); g.position.set(x, LV.L1, z); g.rotation.y = rot; CUR.add(g);
