@@ -1140,9 +1140,16 @@ const AZ = 0;
   T.chips = pixTex(256, (u, v) => { let c = 0, best = 9; for (let k = 0; k < 3; k++) { const q = nz(u * 48 + k * 17, v * 48 + k * 31); if (q > 0.62) { c = k + 1; best = q; } }
     const n = fbm(u * P, v * P, 4), tone = c === 1 ? [118, 82, 52] : c === 2 ? [92, 62, 40] : c === 3 ? [140, 100, 64] : [62, 44, 32]; const k2 = 0.8 + n * 0.4; return [tone[0] * k2, tone[1] * k2, tone[2] * k2]; });
   const bedM = std({ map: rep(T.chips, L / 1.2, 3.2 / 1.2), roughness: 1 }), edgeM = std({ map: rep(T.granite, 30, 1), color: 0x77767a, roughness: 0.5 });
-  [AZ - 10.6, AZ + 10.6].forEach(z => { const bg = new THREE.PlaneGeometry(L, 3.2); bg.rotateX(-Math.PI / 2); const b0 = new THREE.Mesh(bg, bedM); b0.position.set(x0, 0.04, z); b0.receiveShadow = true; land.add(b0);
-    for (const ez of [z - 1.62, z + 1.62]) { const e = rbox(L, 0.1, 0.08, 0.01, edgeM); e.position.set(x0, 0.05, ez); e.receiveShadow = true; land.add(e); }
-    for (let k = 0; k < L * 9; k++) { const xx = x0 + rr(-L / 2, L / 2), zz = z + rr(-1.45, 1.45); if (rnd() < 0.82) leafC(xx, 0.07 + rr(0, 0.06), zz, rr(0.06, 0.1), rr(0.03, 0.05), rr(0.25, 0.32), rr(0.35, 0.55), rr(0.18, 0.28));
+  // each bed starts exactly at the plaza's outer kerb, its end curved to follow the circle
+  const RK = PL + 0.5, xEnd = x0 + L / 2, xs = (zz) => Math.sqrt(RK * RK - zz * zz);
+  bedM.map = rep(T.chips, 1 / 1.2, 1 / 1.2);
+  [AZ - 10.6, AZ + 10.6].forEach(z => { const zA = z - 1.6, zB = z + 1.6, pts = [];
+    for (let q = 0; q <= 16; q++) { const zz = zA + (zB - zA) * q / 16; pts.push(new THREE.Vector2(xs(zz), -zz)); }
+    pts.push(new THREE.Vector2(xEnd, -zB), new THREE.Vector2(xEnd, -zA));
+    const bg = new THREE.ShapeGeometry(new THREE.Shape(pts)); bg.rotateX(-Math.PI / 2); const b0 = new THREE.Mesh(bg, bedM); b0.position.y = 0.04; b0.receiveShadow = true; land.add(b0);
+    for (const ez of [zA - 0.02, zB + 0.02]) { const x1 = xs(ez), e = rbox(xEnd - x1, 0.1, 0.08, 0.01, edgeM); e.position.set((x1 + xEnd) / 2, 0.05, ez); e.receiveShadow = true; land.add(e); }
+    add(sweep(0, 0, RK - 0.04, RK + 0.04, Math.asin((zA - 0.06) / RK) / D2R, Math.asin((zB + 0.06) / RK) / D2R, C(0), C(0.1), edgeM, 24), land, false);   // curved edging along the plaza kerb
+    for (let k = 0; k < L * 9; k++) { const zz = z + rr(-1.45, 1.45), xx = rr(xs(zz) + 0.2, xEnd - 0.1); if (rnd() < 0.82) leafC(xx, 0.07 + rr(0, 0.06), zz, rr(0.06, 0.1), rr(0.03, 0.05), rr(0.25, 0.32), rr(0.35, 0.55), rr(0.18, 0.28));
       else blossomC(xx, 0.1, zz, rr(0.03, 0.05), rr(0.02, 0.04), rr(0.93, 0.97), 0.5, 0.86); } });
   // canal: mirror water (real reflections of trees, pavilion and sky) under a faint ripple sheen, stone coping, arcing jets
   const CL = L - 16, cxm = x0 + 8;
@@ -1193,7 +1200,7 @@ const AZ = 0;
     for (const [xx, sg] of jets) { const r0 = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.075, 32), ringM.clone()); r0.rotation.x = -Math.PI / 2; r0.position.set(xx + 0.8, 0.057, AZ + sg * 0.12); r0.userData.ph = rnd(); land.add(r0); rings.push(r0); }
     animFns.push((t) => rings.forEach(r => { const k2 = (t * 0.9 + r.userData.ph) % 1; r.scale.setScalar(1 + k2 * 3.5); r.material.opacity = 0.25 * (1 - k2); })); } }
 { const g = new THREE.PlaneGeometry(6, 120); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, M.paver.clone()); m.material.map = rep(T.paver, 2, 40); m.position.set(0, 0.035, PL - 1 + 60); add(m, land, false, true); }
-[[16, 84], [96, 170], [190, 344]].forEach(([a0, a1]) => { add(sweep(0, 0, PL + 1.35, PL + 2.35, a0, a1, C(0), C(0.8), std({ color: 0x1e2e18, roughness: 1 })), land);
+[[18.5, 84], [96, 170], [190, 341.5]].forEach(([a0, a1]) => { add(sweep(0, 0, PL + 1.35, PL + 2.35, a0, a1, C(0), C(0.8), std({ color: 0x1e2e18, roughness: 1 })), land);
   const n = Math.round((a1 - a0) * D2R * (PL + 1.85) * 55);
   for (let k = 0; k < n; k++) { const ad = rr(a0, a1), side = rnd(), r = side < 0.34 ? PL + 1.3 + rr(-0.04, 0.04) : side < 0.68 ? PL + 2.4 + rr(-0.04, 0.04) : rr(PL + 1.35, PL + 2.35), y = side < 0.68 ? rr(0.05, 0.86) : 0.85 + rr(-0.03, 0.04);
     const [x, z] = polar(0, 0, r, ad); leafC(x, y, z, rr(0.07, 0.11), rr(0.05, 0.08), rr(0.25, 0.31), rr(0.35, 0.52), rr(0.18, 0.27)); } });
