@@ -470,7 +470,11 @@ function statue(x, y, z, name, h, ph, finish, fx, fz, parent = CUR, stone = M.co
     m.scale.setScalar(k); m.position.set(x, y + ph - bb.min.y * k, z); m.rotation.y = Math.atan2(fx - x, fz - z); m.castShadow = m.receiveShadow = true; parent.add(m); }).catch(e => console.warn('statue', name, e));
 }
 const statueO = (xo, y, zo, name, h, ph, finish, fxo, fzo) => { const [x, z] = Wx(xo, zo), [fx, fz] = Wx(fxo, fzo); statue(x, y, z, name, h, ph, finish, fx, fz); };
-function bench(x, y, z, rot, L = 2.4) { const g = new THREE.Group(); { const bm = new THREE.Mesh(new THREE.BoxGeometry(L, 0.42, 0.55), M.corian); bm.position.y = 0.21; add(bm, g); } g.position.set(x, y, z); g.rotation.y = rot; CUR.add(g); }
+M.slat = std({ map: rep(T.oak, 0.6), color: 0xa27a58, roughness: 0.6 });
+function bench(x, y, z, rot, L = 2.4) { const g = new THREE.Group();   // park bench: two carved stone plinths carrying a top of spaced timber slats
+  for (const sx of [-1, 1]) { const p0 = rbox(0.42, 0.4, 0.5, 0.03, M.trav); p0.position.set(sx * (L / 2 - 0.35), 0.2, 0); add(p0, g); }
+  for (let k = 0; k < 5; k++) { const sl = rbox(L, 0.05, 0.085, 0.012, M.slat); sl.position.set(0, 0.425, -0.2 + k * 0.1); add(sl, g); }
+  g.position.set(x, y, z); g.rotation.y = rot; CUR.add(g); }
 const benchO = (xo, y, zo, rot, L) => { const [x, z] = Wx(xo, zo); bench(x, y, z, rot, L); };
 // ---------- furniture kit: soft rounded upholstery, timber and stone (local units: metres, y = floor) ----------
 T.boucle = pixTex(256, (u, v) => { const m = nz(u * 64, v * 64), n = fbm(u * P, v * P, 4); const loop = Math.sin(u * 64 * 6.283 * 2) * Math.sin(v * 64 * 6.283 * 2) * 10; const c = 214 + (m - 0.5) * 46 + n * 14 + loop; return [c, c, c]; });
@@ -561,6 +565,37 @@ function cafeChair(parent, x, y, z, ry) {
   const hoop = arcShell(0.19, 0.22, 150, 0.06, M.walnutDark, 0.008); hoop.position.set(0, 0.76, 0.02); hoop.rotation.x = 0.1; g.add(hoop);
   return g;
 }
+// grand piano: curved lacquered case, open lid on its prop, three legs, keyboard, music stand, pedal lyre, tufted bench
+function grandPiano(parent, x, y, z, ry) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; parent.add(g);
+  const lacquer = new THREE.MeshPhysicalMaterial({ color: 0x060606, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const W = 1.5, Lg = 1.9, top = 0.98, H = 0.32;
+  const outline = () => { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(W, 0); sh.lineTo(W, 0.5); sh.bezierCurveTo(W, 0.95, 0.85, 1.05, 0.72, 1.4); sh.bezierCurveTo(0.6, 1.75, 0.45, Lg, 0.22, Lg); sh.lineTo(0, Lg); sh.lineTo(0, 0); return sh; };
+  const body = new THREE.ExtrudeGeometry(outline(), { depth: H, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 3, curveSegments: 32 }); body.rotateX(Math.PI / 2); body.translate(-W / 2, top, -0.15);
+  const bm = new THREE.Mesh(body, lacquer); bm.castShadow = bm.receiveShadow = true; g.add(bm);
+  const inner = new THREE.Mesh(new THREE.ShapeGeometry(outline(), 32), std({ color: 0x8a6a3c, metalness: 0.6, roughness: 0.4 })); inner.rotation.x = Math.PI / 2; inner.position.set(-W / 2, top - 0.06, -0.15); inner.scale.set(0.96, 0.96, 1); inner.position.x += 0.03; g.add(inner);   // gold harp frame
+  const lidG = new THREE.ExtrudeGeometry(outline(), { depth: 0.02, bevelEnabled: false, curveSegments: 32 }); lidG.rotateX(Math.PI / 2);
+  const lid = new THREE.Mesh(lidG, lacquer); const hinge = new THREE.Group(); hinge.position.set(-W / 2, top + 0.02, -0.15); hinge.rotation.z = 0.62; hinge.add(lid); lid.castShadow = true; g.add(hinge);   // hinged on the straight side
+  const prop = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.82, 8), lacquer); prop.position.set(W / 2 - 0.62, top + 0.36, 0.55); prop.rotation.z = -0.25; g.add(prop);
+  for (const [lx, lz] of [[-W / 2 + 0.12, 0.05], [W / 2 - 0.12, 0.05], [-W / 2 + 0.3, Lg - 0.35]]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.035, top - H, 16), lacquer); leg.position.set(lx, (top - H) / 2, lz); leg.castShadow = true; g.add(leg);
+    const cast = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), M.brass); cast.position.set(lx, 0.035, lz); g.add(cast); }
+  // keyboard: keybed, white keys, black keys, cheek blocks, fallboard
+  put(rbox(W - 0.1, 0.06, 0.32, 0.01, lacquer), g, 0, top - H + 0.07, -0.3);
+  const white = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.022, 0.15), std({ color: 0xf4f0e6, roughness: 0.25 })); white.position.set(0, top - H + 0.112, -0.33); g.add(white);
+  for (let k = 0; k < 52; k++) { if ([2, 6].includes(k % 7)) continue; const bk = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.018, 0.09), std({ color: 0x0c0c0c, roughness: 0.3 })); bk.position.set(-0.61 + (k + 1) * (1.22 / 52), top - H + 0.13, -0.3); g.add(bk); }
+  for (let k = 0; k <= 52; k++) { const ln = new THREE.Mesh(new THREE.BoxGeometry(0.0015, 0.023, 0.15), std({ color: 0xb8b2a6 })); ln.position.set(-0.61 + k * (1.22 / 52), top - H + 0.112, -0.33); g.add(ln); }
+  for (const sx of [-1, 1]) put(rbox(0.12, 0.1, 0.32, 0.015, lacquer), g, sx * 0.67, top - H + 0.12, -0.3);
+  put(rbox(1.22, 0.12, 0.04, 0.01, lacquer), g, 0, top - H + 0.18, -0.2);
+  const stand = rbox(0.62, 0.3, 0.015, 0.006, lacquer); stand.position.set(0, top + 0.12, -0.08); stand.rotation.x = -0.25; g.add(stand);
+  // pedal lyre with three brass pedals
+  put(rbox(0.22, top - H - 0.08, 0.05, 0.01, lacquer), g, 0, (top - H) / 2 + 0.02, -0.05);
+  for (const px of [-0.06, 0, 0.06]) put(rbox(0.03, 0.012, 0.09, 0.004, M.brass), g, px, 0.06, -0.12);
+  // tufted bench
+  const bench0 = new THREE.Group(); bench0.position.set(0, 0, -0.85); g.add(bench0);
+  put(rbox(0.78, 0.08, 0.36, 0.03, M.leatherDark), bench0, 0, 0.5, 0);
+  for (const bx of [-0.33, 0.33]) for (const bz of [-0.14, 0.14]) { const l0 = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.018, 0.46, 10), lacquer); l0.position.set(bx, 0.23, bz); bench0.add(l0); }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+}
 // pedestal cafe table with marble top and three chairs
 function cafe(xo, y, zo) {
   const [x, z] = Wx(xo, zo);
@@ -605,7 +640,7 @@ function barStool(parent, x, y, z, ry) {
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.42, 8), M.blackMetal); neck.position.set(0.16, 1.27, -0.06); neck.rotation.x = 0.55; lec.add(neck);
     const head = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.07, 12), M.blackMetal); head.position.set(0.16, 1.45, -0.17); head.rotation.x = 1.1; lec.add(head);
     lec.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); }
-  const [px, pz] = polar(cx, cz, 11.4, 196); const piano = box(1.5, 1.0, 0.6, M.blackGloss, px, LV.L1 + 0.95, pz); piano.rotation.y = -196 * D2R; }
+  const [px, pz] = polar(cx, cz, 11.4, 196); grandPiano(pf, px, LV.L1 + 0.45, pz, -196 * D2R + Math.PI * 0.62); }
 // lounge clusters: low oak table + sofas
 let _lc = 0;
 function lounge(xo, zo, rot) { const [x, z] = Wx(xo, zo); const g = new THREE.Group(); g.position.set(x, LV.L1, z); g.rotation.y = rot; CUR.add(g);
@@ -829,7 +864,11 @@ galleryBench(-7.4, LV.L2, 0.6, 0.4, 2.4); galleryBench(-6.0, LV.L2, 5.6, -0.9, 2
 cafe(0.9, LV.L2, 1.2); cafe(0.2, LV.L2, 4.4); cafe(1.2, LV.L2, -2.4);
 // deck: courtyard cafe + seating around atrium tree
 cafe(9.6, LV.L1, -3.4); cafe(8.6, LV.L1, 3.8); cafe(10.4, LV.L1, 0.4);
-for (let i = 0; i < 6; i++) { const a = i * 60 + 15; const [x, z] = polar(...Wx(5.7, -2.6), 3.4, a); const b = box(0.6, 0.42, 0.6, M.corian, x, LV.L1 + 0.21, z); b.rotation.y = rr(0, 1); }
+{ const [tx, tz] = Wx(5.7, -2.63);   // three curved benches around the atrium tree: walnut base, boucle cushion, brass feet
+  for (let i = 0; i < 3; i++) { const ac = i * 120 + 30;
+    const base = arcShell(2.35, 2.95, 82, 0.36, M.walnutDark, 0.03); base.position.set(tx, LV.L1, tz); base.rotation.y = (90 - ac) * D2R; add(base, CUR);
+    const cush = arcShell(2.38, 2.92, 80, 0.1, M.boucle, 0.04); cush.position.set(tx, LV.L1 + 0.36, tz); cush.rotation.y = (90 - ac) * D2R; add(cush, CUR, false);
+    for (const da of [-36, 36]) for (const rf of [2.45, 2.85]) { const [fx, fz] = polar(tx, tz, rf, ac + da); const f = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.04, 10), M.brass); f.position.set(fx, LV.L1 + 0.02, fz); CUR.add(f); } } }
 // deck-edge planters
 for (let a = 0; a < 360; a += 20) { if (Math.abs(((a + 180) % 360) - 180) < 22) continue; const [x, z] = polar(0, 0, PR - 1.3, a); box(1.8, 0.5, 1.0, M.podium, x, LV.DECK + 0.25, z, furnish).rotation.y = -a * D2R + Math.PI / 2; const s = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 2), M.hedge); s.position.set(x, LV.DECK + 0.75, z); s.scale.set(1.4, 0.7, 1.4); s.rotation.y = -a * D2R; add(s, furnish); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 12), M.lampGlow); const [lx, lz] = polar(0, 0, PR - 1.3, a + 10); l.position.set(lx, LV.DECK + 0.3, lz); add(l, furnish, false); }
 
@@ -1015,8 +1054,22 @@ M.lawn.onBeforeCompile = (sh) => {
 const AZ = 0;
 { const L = 160, x0 = PL - 2 + L / 2; const g = new THREE.PlaneGeometry(L, 18); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, M.paver.clone()); m.material.map = rep(T.paver, L / 6, 3); m.position.set(x0, 0.035, AZ); add(m, land, false, true);
   [AZ - 10.6, AZ + 10.6].forEach(z => { const s = new THREE.Mesh(new THREE.BoxGeometry(L, 0.06, 3.2), M.mulch); s.position.set(x0, 0.0, z); add(s, land, false, true); });
-  const ch = new THREE.Mesh(new THREE.BoxGeometry(L - 16, 0.06, 2.4), M.water); ch.position.set(x0 + 8, 0.035, AZ); add(ch, land, false, true);
-  [AZ - 1.3, AZ + 1.3].forEach(z => box(L - 16, 0.16, 0.22, M.limeU, x0 + 8, 0.08, z, land)); }
+  // canal: mirror water (real reflections of trees, pavilion and sky) under a faint ripple sheen, stone coping, arcing jets
+  const CL = L - 16, cxm = x0 + 8;
+  [AZ - 1.3, AZ + 1.3].forEach(z => box(CL, 0.16, 0.22, M.limeU, cxm, 0.08, z, land));
+  if (G('Reflector')) { const mir = new Reflector(new THREE.PlaneGeometry(CL, 2.38), { textureWidth: 1024, textureHeight: 256, color: 0x7d8a90, clipBias: 0.003 }); mir.rotation.x = -Math.PI / 2; mir.position.set(cxm, 0.03, AZ); land.add(mir); }
+  { const sheen = new THREE.Mesh(new THREE.PlaneGeometry(CL, 2.38), new THREE.MeshPhysicalMaterial({ color: 0x0a1418, transparent: true, opacity: 0.28, roughness: 0.08, clearcoat: 1, normalMap: M.water.normalMap, normalScale: new THREE.Vector2(0.5, 0.5), depthWrite: false }));
+    sheen.rotation.x = -Math.PI / 2; sheen.position.set(cxm, 0.036, AZ); land.add(sheen); }
+  { const jetTex = ctex(256, 16, (g, W, H) => { for (let x = 0; x < W; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x, 0, 16, H); } });
+    jetTex.wrapS = THREE.RepeatWrapping; jetTex.repeat.set(3, 1);
+    const jetM = new THREE.MeshBasicMaterial({ map: jetTex, color: 0xe8f4ff, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const ringM = new THREE.MeshBasicMaterial({ color: 0xdfefff, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending });
+    const rings = [];
+    for (let xx = cxm - CL / 2 + 6; xx <= cxm + CL / 2 - 6; xx += 9) for (const sg of [-1, 1]) {
+      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(xx, 0.15, AZ + sg * 1.2), new THREE.Vector3(xx + 0.4, 1.25, AZ + sg * 0.55), new THREE.Vector3(xx + 0.8, 0.04, AZ + sg * 0.12));
+      land.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.012, 6), jetM));
+      const r0 = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.09, 24), ringM); r0.rotation.x = -Math.PI / 2; r0.position.set(xx + 0.8, 0.045, AZ + sg * 0.12); r0.userData.ph = rnd() * 6; land.add(r0); rings.push(r0); }
+    animFns.push((t) => { jetTex.offset.x = -t * 1.6; rings.forEach(r => { const k = (t * 1.3 + r.userData.ph) % 1; r.scale.setScalar(1 + k * 2.2); r.material.opacity = 0.4 * (1 - k); }); }); } }
 { const g = new THREE.PlaneGeometry(6, 120); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, M.paver.clone()); m.material.map = rep(T.paver, 2, 40); m.position.set(0, 0.035, PL - 1 + 60); add(m, land, false, true); }
 [[16, 84], [96, 170], [190, 344]].forEach(([a0, a1]) => add(sweep(0, 0, PL + 1.3, PL + 2.4, a0, a1, C(0), C(0.85), M.hedge), land));
 // yin-yang zen garden (west)
@@ -1062,7 +1115,12 @@ for (let a = 0; a < 360; a += 3.4) { if (a < 21 || a > 339 || (a > 84 && a < 96)
   for (let j = 0; j < 14; j++) { const u = rnd() * 6.283, rad = R0 * Math.sqrt(rnd()); if (az) leafC(x + Math.cos(u) * rad, rr(0.25, 0.6), z + Math.sin(u) * rad, rr(0.22, 0.32), rr(0.18, 0.26), rr(0.9, 0.97), rr(0.55, 0.75), rr(0.55, 0.7)); else leafC(x + Math.cos(u) * rad * 0.7, rr(0.3, 0.65), z + Math.sin(u) * rad * 0.7, rr(0.25, 0.35), rr(0.22, 0.3), 0.3, 0.38, rr(0.16, 0.22)); } }
 leafIM.instanceMatrix.needsUpdate = true; if (leafIM.instanceColor) leafIM.instanceColor.needsUpdate = true; blossomIM.instanceMatrix.needsUpdate = true; if (blossomIM.instanceColor) blossomIM.instanceColor.needsUpdate = true;
 const lampLights = [];
-function lamp(x, z) { box(0.12, 4.6, 0.12, M.blackMetal, x, 2.3, z, land); box(0.5, 0.12, 0.22, M.lampGlow, x, 4.65, z, land, false); }
+function lamp(x, z) {   // slim tapered pole, thin disc luminaire glowing underneath, brass base plate
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.05, 4.4, 16), M.blackMetal); pole.position.set(x, 2.2, z); pole.castShadow = true; land.add(pole);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.04, 24), M.brass); base.position.set(x, 0.02, z); land.add(base);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.05, 40), M.blackMetal); head.position.set(x, 4.43, z); head.castShadow = true; land.add(head);
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.22, 40), M.lampGlow); glow.rotation.x = Math.PI / 2; glow.position.set(x, 4.403, z); land.add(glow);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 16), M.brass); cap.position.set(x, 4.47, z); land.add(cap); }
 for (let x = PL + 6; x <= PL + 150; x += 18) { lamp(x, AZ - 6.5); lamp(x, AZ + 6.5); }
 for (let a = 0; a < 360; a += 22.5) { if (a === 0 || a === 90 || a === 180) continue; const [x, z] = polar(0, 0, PL - 2.5, a); lamp(x, z); }
 [[-9, 33, 0], [9, 33, 0], [-32, 15, 1.1], [-31, -15, 2.0], [14, -33, 3.1], [-14, -33, 3.1], [33, -13, 1.9], [33, 13, 1.2]].forEach(([x, z, r]) => bench(x, 0, z, r, 3));
@@ -1083,9 +1141,9 @@ scene.fog = new THREE.Fog(0xdde5ea, 180, 980);
 
 let mode = 'dusk';
 const MOODS = {
-  day: { photo: 'kiara_5_noon', yaw: 105, tint: [1, 1, 1], expo: 1.0, top: 0x2f74d0, mid: 0x9cc6ec, hz: 0xeef4f6, bot: 0xc9ccc4, cl: 0xffffff, cs: 0xaebccc, ca: 0.42, sunC: 0xfff3e2, sunI: 3.4, sunP: [42, 117, -84], hemi: 0.55, fog: 0x7a6b54, exp: 1.0, envI: 0.9, inter: 0.25, led: 0.4, lamp: 0.2, proj: 0.9, bloom: 0.15 },
-  dusk: { photo: 'kiara_8_sunset', yaw: 180, tint: [1, 1, 1], expo: 1.0, top: 0x2a3f8a, mid: 0xee8f78, hz: 0xffc47e, bot: 0x5a4048, cl: 0xffc58e, cs: 0x8f5c80, ca: 0.5, sunC: 0xffb36b, sunI: 2.6, sunP: [-110, 31, -98], hemi: 0.42, fog: 0x675d48, exp: 1.08, envI: 0.75, inter: 0.8, led: 3.0, lamp: 3.0, proj: 1.25, bloom: 0.45 },
-  night: { photo: 'kiara_9_dusk', yaw: 180, tint: [0.13, 0.17, 0.32], expo: 1.0, lift: 0.004, top: 0x050a1a, mid: 0x18275a, hz: 0x3a4a80, bot: 0x0c0d12, cl: 0x4a5788, cs: 0x10162e, ca: 0.32, sunC: 0x8fa6ff, sunI: 0.45, sunP: [-60, 90, 50], hemi: 0.12, fog: 0x0f1220, exp: 1.08, envI: 0.3, inter: 0.85, led: 3.2, lamp: 4.0, proj: 1.4, bloom: 0.42 },
+  day: { photo: 'kiara_5_noon', yaw: 105, tint: [1, 1, 1], expo: 1.0, top: 0x2f74d0, mid: 0x9cc6ec, hz: 0xeef4f6, bot: 0xc9ccc4, cl: 0xffffff, cs: 0xaebccc, ca: 0.42, sunC: 0xfff3e2, sunI: 3.4, sunP: [42, 117, -84], hemi: 0.55, fog: 0xdfe9f0, exp: 1.0, envI: 0.9, inter: 0.25, led: 0.4, lamp: 0.2, proj: 0.9, bloom: 0.15 },
+  dusk: { photo: 'kiara_8_sunset', yaw: 180, tint: [1, 1, 1], expo: 1.0, top: 0x2a3f8a, mid: 0xee8f78, hz: 0xffc47e, bot: 0x5a4048, cl: 0xffc58e, cs: 0x8f5c80, ca: 0.5, sunC: 0xffb36b, sunI: 2.6, sunP: [-110, 31, -98], hemi: 0.42, fog: 0xeab08e, exp: 1.08, envI: 0.75, inter: 0.8, led: 3.0, lamp: 3.0, proj: 1.25, bloom: 0.45 },
+  night: { photo: 'kiara_9_dusk', yaw: 180, tint: [0.13, 0.17, 0.32], expo: 1.0, lift: 0.004, top: 0x050a1a, mid: 0x18275a, hz: 0x3a4a80, bot: 0x0c0d12, cl: 0x4a5788, cs: 0x10162e, ca: 0.32, sunC: 0x8fa6ff, sunI: 0.45, sunP: [-60, 90, 50], hemi: 0.12, fog: 0x1a2244, exp: 1.08, envI: 0.3, inter: 0.85, led: 3.2, lamp: 4.0, proj: 1.4, bloom: 0.42 },
 };
 function setMood(m) {
   mode = m; const o = MOODS[m]; skyU.stars.value = m === 'night' ? 1.4 : 0;
@@ -1096,9 +1154,7 @@ function setMood(m) {
   projU.k.value = o.proj; applyLights();
   if (bloom) bloom.strength = o.bloom;
   rebuildEnv();
-  skyPhoto(o.photo, (t) => { if (mode !== m) return; photoU.map.value = t; photoU.tint.value.setRGB(...o.tint); photoU.expo.value = o.expo; photoU.lift.value = o.lift || 0; photoU.fogCol.value.copy(scene.fog.color); photoU.yaw.value = (o.yaw || 0) * D2R; skyDome.material = photoMat;
-    if (m !== 'night') { if (!hdrEnv['photo_' + m]) hdrEnv['photo_' + m] = pmrem.fromEquirectangular(t).texture; scene.environment = hdrEnv['photo_' + m]; } });
-  if (!(skyPhotos[o.photo] && skyPhotos[o.photo].image)) skyDome.material = skyMat;   // drawn sky until the photo arrives
+  skyDome.material = skyMat;   // drawn sky with clouds (no mountain panorama)
 }
 // ---------- light colour control (accent LEDs, ramp & stair 'runway', interior, lamps) ----------
 const LIGHTS = { accent: { c: '#ffc27a', k: 0.25 }, runway: { c: '#ffc27a', k: 0.25 }, interior: { c: '#ffd9ad', k: 0.5 }, lamps: { c: '#ffd9a0', k: 0.25 }, cycle: false };   // defaults: accents, ramp and lamps 25%, ceiling & interior 50%
